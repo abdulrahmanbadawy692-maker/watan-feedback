@@ -15,6 +15,7 @@ const SUPABASE_URL = process.env.SUPABASE_URL || 'https://xyupooepebzbpaslmfkw.s
 const SUPABASE_KEY = process.env.SUPABASE_KEY || '';
 const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, { realtime: { transport: WebSocket } });
 const BREVO_API_KEY = process.env.BREVO_API_KEY || '';
+const GEMINI_API_KEY = process.env.GEMINI_API_KEY || '';
 const SMTP_FROM_ADDR = 'abdulrahmanbadawy692@gmail.com';
 
 // ── SQLite Setup ────────────────────────────────────────────
@@ -415,7 +416,75 @@ function headerHTML(user) {
 }
 
 function footerHTML() {
-  return `<div style="text-align:center;padding:30px;color:#4a6a8a;font-size:12px;">&copy; ${new Date().getFullYear()} Watan First Digital. <span data-en="All rights reserved." data-ar="جميع الحقوق محفوظة.">All rights reserved.</span></div>`;
+  return `<div style="text-align:center;padding:30px;color:#4a6a8a;font-size:12px;">&copy; ${new Date().getFullYear()} Watan First Digital. <span data-en="All rights reserved." data-ar="جميع الحقوق محفوظة.">All rights reserved.</span></div>
+  <!-- AI Assistant Chat Widget -->
+  <div id="aiChat" style="position:fixed;bottom:20px;right:20px;z-index:996;">
+    <div id="aiChatBox" style="display:none;width:340px;max-width:calc(100vw - 40px);background:#0f2035;border:1px solid rgba(77,166,255,0.3);border-radius:16px;box-shadow:0 10px 40px rgba(0,0,0,0.5);overflow:hidden;margin-bottom:12px;">
+      <div style="background:linear-gradient(135deg,#2563eb,#1a3a6b);padding:14px 18px;display:flex;align-items:center;justify-content:space-between;">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <span style="font-size:22px;">🤖</span>
+          <div>
+            <p style="color:#fff;font-size:14px;font-weight:700;margin:0;" data-en="AI Assistant" data-ar="المساعد الذكي">AI Assistant</p>
+            <p style="color:rgba(255,255,255,0.6);font-size:10px;margin:0;" data-en="Ask me anything about the system" data-ar="اسألني أي شيء عن النظام">Ask me anything about the system</p>
+          </div>
+        </div>
+        <button onclick="toggleAiChat()" style="background:none;border:none;color:#fff;font-size:18px;cursor:pointer;padding:4px;">✕</button>
+      </div>
+      <div id="aiMessages" style="height:280px;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:10px;">
+        <div style="background:rgba(77,166,255,0.1);border-radius:12px 12px 12px 4px;padding:10px 14px;max-width:85%;align-self:flex-start;">
+          <p style="font-size:13px;color:#4da6ff;margin:0;" data-en="Hello! I'm your AI assistant. Ask me anything about the feedback system — ratings, suggestions, how features work, or any help you need." data-ar="مرحباً! أنا المساعد الذكي. اسألني أي شيء عن نظام التقييم — التقييمات، الاقتراحات، كيف تعمل الميزات، أو أي مساعدة تحتاجها.">Hello! I'm your AI assistant. Ask me anything about the feedback system — ratings, suggestions, how features work, or any help you need.</p>
+        </div>
+      </div>
+      <div style="padding:10px 14px;border-top:1px solid rgba(77,166,255,0.15);display:flex;gap:8px;">
+        <input type="text" id="aiInput" placeholder="Type your question..." style="flex:1;padding:10px 14px;font-size:13px;color:#fff;background:#132a45;border:1px solid rgba(77,166,255,0.2);border-radius:10px;font-family:inherit;outline:none;" onkeydown="if(event.key==='Enter')sendAiQuestion()">
+        <button onclick="sendAiQuestion()" style="padding:10px 16px;background:linear-gradient(135deg,#2563eb,#4da6ff);color:#fff;border:none;border-radius:10px;cursor:pointer;font-size:14px;font-weight:600;font-family:inherit;flex-shrink:0;">➤</button>
+      </div>
+    </div>
+    <button id="aiFab" onclick="toggleAiChat()" style="width:56px;height:56px;border-radius:50%;background:linear-gradient(135deg,#2563eb,#4da6ff);color:#fff;border:none;cursor:pointer;font-size:26px;box-shadow:0 4px 20px rgba(37,99,235,0.4);transition:transform .2s;display:flex;align-items:center;justify-content:center;margin-left:auto;">🤖</button>
+  </div>
+  <style>
+    #aiFab:hover{transform:scale(1.1);}
+    body.light-mode #aiChatBox{background:#fff !important;border-color:#d1d5db !important;}
+    body.light-mode #aiChatBox #aiMessages{background:#f8f9fa;}
+    body.light-mode #aiInput{background:#f1f5f9 !important;color:#1a1a2e !important;border-color:#d1d5db !important;}
+    body.light-mode #aiMessages div[style*="background:rgba(77,166,255,0.1)"] p{color:#2563eb !important;}
+    body.light-mode #aiMessages div[style*="background:#132a45"] p{color:#fff !important;}
+  </style>
+  <script>
+  var aiChatOpen=false;
+  function toggleAiChat(){
+    aiChatOpen=!aiChatOpen;
+    document.getElementById('aiChatBox').style.display=aiChatOpen?'block':'none';
+    document.getElementById('aiFab').style.display=aiChatOpen?'none':'flex';
+    if(aiChatOpen)document.getElementById('aiInput').focus();
+  }
+  async function sendAiQuestion(){
+    var input=document.getElementById('aiInput');
+    var q=input.value.trim();
+    if(!q)return;
+    input.value='';
+    var msgs=document.getElementById('aiMessages');
+    // Add user message
+    var userMsg=document.createElement('div');
+    userMsg.style.cssText='background:#132a45;border-radius:12px 12px 4px 12px;padding:10px 14px;max-width:85%;align-self:flex-end;';
+    userMsg.innerHTML='<p style="font-size:13px;color:#fff;margin:0;">'+q.replace(/</g,'&lt;').replace(/>/g,'&gt;')+'</p>';
+    msgs.appendChild(userMsg);
+    // Add loading
+    var loading=document.createElement('div');
+    loading.style.cssText='background:rgba(77,166,255,0.1);border-radius:12px 12px 12px 4px;padding:10px 14px;max-width:85%;align-self:flex-start;';
+    loading.innerHTML='<p style="font-size:13px;color:#4da6ff;margin:0;">Thinking...</p>';
+    msgs.appendChild(loading);
+    msgs.scrollTop=msgs.scrollHeight;
+    try{
+      var r=await fetch('/api/ai-chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:q})});
+      var d=await r.json();
+      loading.innerHTML='<p style="font-size:13px;color:#4da6ff;margin:0;line-height:1.5;">'+((d.success?d.answer:d.message)||'Error').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\\n/g,'<br>')+'</p>';
+    }catch(e){
+      loading.innerHTML='<p style="font-size:13px;color:#ff6b7a;margin:0;">Network error. Try again.</p>';
+    }
+    msgs.scrollTop=msgs.scrollHeight;
+  }
+  </script>`;
 }
 
 function starsHTML(name, labelEn, labelAr) {
@@ -2629,6 +2698,65 @@ app.delete('/api/admin/delete-suggestion/:id', requireAdmin, async (req, res) =>
 });
 
 // ── Start ───────────────────────────────────────────────────
+// ── AI ASSISTANT (Gemini) ──────────────────────────────────
+const aiLimiter = rateLimit({ windowMs: 60*1000, max: 10, message: { success:false, message:'Too many AI requests. Wait a moment.' } });
+
+app.post('/api/ai-chat', requireAuth, aiLimiter, async (req, res) => {
+  try {
+    if (!GEMINI_API_KEY) return res.status(503).json({success:false,message:'AI assistant is not configured.'});
+    const { question } = req.body;
+    if (!question || question.trim().length < 2) return res.status(400).json({success:false,message:'Please type a question.'});
+    if (question.length > 500) return res.status(400).json({success:false,message:'Question too long (max 500 characters).'});
+
+    const user = req.session.user;
+    const dbUser = getUserById.get(user.id);
+
+    const systemPrompt = `You are the AI Assistant for Watan First Digital's Employee Feedback System. You help employees and supervisors understand and use the system.
+
+ABOUT THE SYSTEM:
+- Anonymous feedback platform where employees rate the company (Job Satisfaction, Salary, Growth, Teamwork, Respect) and supervisors (Communication, Support, Fairness)
+- Supervisors rate employees (Performance, Punctuality, Attitude, Initiative)
+- All ratings are 1-5 stars, once per month per target, with 24-hour delete window
+- Suggestion Box: submit anonymous suggestions with speech-to-text, 1-hour draft mode
+- Employee of the Month: auto-calculated from supervisor ratings
+- Company Summary page shows overall averages
+- HR Dashboard has charts, trends, department comparison, exports
+
+CURRENT USER: ${dbUser ? dbUser.full_name : 'User'}, Role: ${dbUser ? dbUser.role : 'unknown'}, Department: ${dbUser ? dbUser.department : 'unknown'}
+
+RULES:
+- Answer in simple, short sentences (2-4 sentences max)
+- If asked in Arabic, answer in Arabic
+- Only answer questions about the feedback system, the company, or general workplace topics
+- Never share other users' data, passwords, or private information
+- If you don't know something, say "I'm not sure about that. Please contact HR."
+- Be friendly and helpful`;
+
+    const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${GEMINI_API_KEY}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: systemPrompt + '\n\nUser question: ' + question.trim() }] }],
+        generationConfig: { maxOutputTokens: 300, temperature: 0.7 }
+      })
+    });
+
+    if (!resp.ok) {
+      const errData = await resp.json().catch(() => ({}));
+      console.error('[AI] Gemini error:', resp.status, JSON.stringify(errData));
+      return res.status(500).json({success:false,message:'AI is temporarily unavailable. Try again later.'});
+    }
+
+    const data = await resp.json();
+    const answer = data?.candidates?.[0]?.content?.parts?.[0]?.text || 'Sorry, I could not generate a response. Please try again.';
+    res.json({ success: true, answer });
+    console.log('[AI] Question from', dbUser?.full_name || 'unknown', ':', question.trim().substring(0, 50));
+  } catch(e) {
+    console.error('[AI] Error:', e.message);
+    res.status(500).json({success:false,message:'AI assistant error. Please try again.'});
+  }
+});
+
 app.listen(PORT, async () => {
   console.log(`\n=============================================`);
   console.log(`  Watan First Digital — Feedback System v5`);
