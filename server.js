@@ -2893,17 +2893,22 @@ Keep it short and actionable — no more than 10 lines total. Use simple languag
 // ── AI ASSISTANT (Gemini) ──────────────────────────────────
 const aiLimiter = rateLimit({ windowMs: 60*1000, max: 10, message: { success:false, message:'Too many AI requests. Wait a moment.' } });
 
-app.post('/api/ai-chat', requireAuth, aiLimiter, async (req, res) => {
+app.post('/api/ai-chat', aiLimiter, async (req, res) => {
+  // Allow both employee and admin sessions
+  if (!req.session || (!req.session.user && !req.session.admin)) {
+    return res.status(401).json({success:false,message:'Session expired. Please log in again.'});
+  }
   try {
     if (!GEMINI_API_KEY) return res.status(503).json({success:false,message:'AI assistant is not configured.'});
     const { question } = req.body;
     if (!question || question.trim().length < 2) return res.status(400).json({success:false,message:'Please type a question.'});
     if (question.length > 500) return res.status(400).json({success:false,message:'Question too long (max 500 characters).'});
 
+    const isAdmin = !!req.session.admin;
     const user = req.session.user;
-    const dbUser = getUserById.get(user.id);
+    const dbUser = user ? getUserById.get(user.id) : null;
 
-    const systemPrompt = `You are the AI Assistant for Watan First Digital's Employee Feedback System. You help employees and supervisors understand and use the system.
+    const systemPrompt = `You are the AI Assistant for Watan First Digital's Employee Feedback System. You help employees, supervisors, and HR administrators understand and use the system.
 
 ABOUT THE SYSTEM:
 - Anonymous feedback platform where employees rate the company (Job Satisfaction, Salary, Growth, Teamwork, Respect) and supervisors (Communication, Support, Fairness)
@@ -2912,9 +2917,10 @@ ABOUT THE SYSTEM:
 - Suggestion Box: submit anonymous suggestions with speech-to-text, 1-hour draft mode
 - Employee of the Month: auto-calculated from supervisor ratings
 - Company Summary page shows overall averages
-- HR Dashboard has charts, trends, department comparison, exports
+- HR Dashboard has charts, trends, department comparison, exports, AI comment summary
+- HR can manage users, respond to suggestions, export reports, and generate AI insights
 
-CURRENT USER: ${dbUser ? dbUser.full_name : 'User'}, Role: ${dbUser ? dbUser.role : 'unknown'}, Department: ${dbUser ? dbUser.department : 'unknown'}
+CURRENT USER: ${isAdmin ? 'HR Administrator' : (dbUser ? dbUser.full_name : 'User')}, Role: ${isAdmin ? 'HR Admin' : (dbUser ? dbUser.role : 'unknown')}, Department: ${isAdmin ? 'All Departments' : (dbUser ? dbUser.department : 'unknown')}
 
 RULES:
 - Answer in simple, short sentences (2-4 sentences max)
