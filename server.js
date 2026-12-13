@@ -2880,7 +2880,7 @@ Provide a summary in this format:
 
 Keep it short and actionable — no more than 10 lines total. Use simple language.`;
 
-    const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${GEMINI_API_KEY}`, {
+    const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${GEMINI_API_KEY}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -2952,7 +2952,7 @@ RULES:
 - Be warm and conversational`;
 
     // Try models with fallback
-    const models = ['gemini-3.8-flash', 'gemini-2.5-flash'];
+    const models = ['gemini-3.8-flash', 'gemini-3.5-flash-lite'];
     let answer = null;
     for (const model of models) {
       const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${GEMINI_API_KEY}`, {
