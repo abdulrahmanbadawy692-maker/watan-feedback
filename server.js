@@ -435,9 +435,11 @@ function footerHTML() {
           <p style="font-size:13px;color:#4da6ff;margin:0;" data-en="Hello! I'm your AI assistant. Ask me anything about the feedback system — ratings, suggestions, how features work, or any help you need." data-ar="مرحباً! أنا المساعد الذكي. اسألني أي شيء عن نظام التقييم — التقييمات، الاقتراحات، كيف تعمل الميزات، أو أي مساعدة تحتاجها.">Hello! I'm your AI assistant. Ask me anything about the feedback system — ratings, suggestions, how features work, or any help you need.</p>
         </div>
       </div>
-      <div style="padding:10px 14px;border-top:1px solid rgba(77,166,255,0.15);display:flex;gap:8px;">
-        <input type="text" id="aiInput" placeholder="Type your question..." style="flex:1;padding:10px 14px;font-size:13px;color:#fff;background:#132a45;border:1px solid rgba(77,166,255,0.2);border-radius:10px;font-family:inherit;outline:none;" onkeydown="if(event.key==='Enter')sendAiQuestion()">
-        <button onclick="sendAiQuestion()" style="padding:10px 16px;background:linear-gradient(135deg,#2563eb,#4da6ff);color:#fff;border:none;border-radius:10px;cursor:pointer;font-size:14px;font-weight:600;font-family:inherit;flex-shrink:0;">➤</button>
+      <div style="padding:10px 14px;border-top:1px solid rgba(77,166,255,0.15);display:flex;gap:6px;align-items:center;">
+        <input type="text" id="aiInput" placeholder="Type or speak..." style="flex:1;padding:10px 14px;font-size:13px;color:#fff;background:#132a45;border:1px solid rgba(77,166,255,0.2);border-radius:10px;font-family:inherit;outline:none;" onkeydown="if(event.key==='Enter')sendAiQuestion()">
+        <button id="aiMicBtn" onclick="toggleAiMic()" title="Voice input" style="width:38px;height:38px;border-radius:50%;background:#132a45;border:1px solid rgba(77,166,255,0.3);color:#4da6ff;cursor:pointer;font-size:16px;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:all .3s;">🎤</button>
+        <button id="aiSpeakerBtn" onclick="toggleAiTTS()" title="Toggle voice replies" style="width:38px;height:38px;border-radius:50%;background:#132a45;border:1px solid rgba(77,166,255,0.3);color:#4da6ff;cursor:pointer;font-size:16px;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:all .3s;opacity:0.5;">🔊</button>
+        <button onclick="sendAiQuestion()" style="padding:10px 14px;background:linear-gradient(135deg,#2563eb,#4da6ff);color:#fff;border:none;border-radius:10px;cursor:pointer;font-size:14px;font-weight:600;font-family:inherit;flex-shrink:0;">➤</button>
       </div>
     </div>
     <button id="aiFab" onclick="toggleAiChat()" style="width:56px;height:56px;border-radius:50%;background:linear-gradient(135deg,#2563eb,#4da6ff);color:#fff;border:none;cursor:pointer;font-size:26px;box-shadow:0 4px 20px rgba(37,99,235,0.4);transition:transform .2s;display:flex;align-items:center;justify-content:center;margin-left:auto;">🤖</button>
@@ -449,9 +451,107 @@ function footerHTML() {
     body.light-mode #aiInput{background:#f1f5f9 !important;color:#1a1a2e !important;border-color:#d1d5db !important;}
     body.light-mode #aiMessages div[style*="background:rgba(77,166,255,0.1)"] p{color:#2563eb !important;}
     body.light-mode #aiMessages div[style*="background:#132a45"] p{color:#fff !important;}
+    #aiMicBtn.recording{background:#ff4444 !important;color:#fff !important;border-color:#ff4444 !important;animation:micPulse 1s infinite;}
+    #aiSpeakerBtn.active{opacity:1 !important;background:rgba(77,166,255,0.2) !important;}
+    @keyframes micPulse{0%,100%{box-shadow:0 0 0 0 rgba(255,68,68,0.4);}50%{box-shadow:0 0 0 8px rgba(255,68,68,0);}}
+    body.light-mode #aiMicBtn{background:#f1f5f9 !important;border-color:#d1d5db !important;color:#2563eb !important;}
+    body.light-mode #aiSpeakerBtn{background:#f1f5f9 !important;border-color:#d1d5db !important;color:#2563eb !important;}
+    body.light-mode #aiMicBtn.recording{background:#ff4444 !important;color:#fff !important;border-color:#ff4444 !important;}
   </style>
   <script>
   var aiChatOpen=false;
+  var aiTTSEnabled=false;
+  var aiRecognition=null;
+  var aiIsListening=false;
+
+  // Text-to-Speech: AI reads its answer out loud
+  function aiSpeak(text){
+    if(!aiTTSEnabled||!window.speechSynthesis)return;
+    window.speechSynthesis.cancel();
+    var clean=text.replace(/<[^>]*>/g,'').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&').replace(/\\n/g,' ');
+    if(!clean.trim())return;
+    var utter=new SpeechSynthesisUtterance(clean);
+    // Detect language: if mostly Arabic characters, use Arabic
+    var arabicChars=clean.match(/[\\u0600-\\u06FF]/g);
+    if(arabicChars && arabicChars.length > clean.length*0.3){
+      utter.lang='ar-SA';
+    } else {
+      utter.lang='en-US';
+    }
+    utter.rate=0.95;
+    utter.pitch=1;
+    window.speechSynthesis.speak(utter);
+  }
+
+  function toggleAiTTS(){
+    aiTTSEnabled=!aiTTSEnabled;
+    var btn=document.getElementById('aiSpeakerBtn');
+    btn.classList.toggle('active',aiTTSEnabled);
+    btn.title=aiTTSEnabled?'Voice replies ON':'Voice replies OFF';
+    if(!aiTTSEnabled)window.speechSynthesis.cancel();
+  }
+
+  // Speech-to-Text: user speaks into the chat
+  function toggleAiMic(){
+    if(!('webkitSpeechRecognition' in window || 'SpeechRecognition' in window)){
+      alert('Voice input is not supported in this browser. Please use Chrome.');
+      return;
+    }
+    if(aiIsListening){
+      stopAiMic();
+      return;
+    }
+    var SpeechRec=window.SpeechRecognition||window.webkitSpeechRecognition;
+    aiRecognition=new SpeechRec();
+    aiRecognition.continuous=false;
+    aiRecognition.interimResults=true;
+    // Detect page language for speech recognition
+    var isArabic=document.documentElement.lang==='ar'||document.body.getAttribute('data-lang')==='ar';
+    aiRecognition.lang=isArabic?'ar-SA':'en-US';
+    var input=document.getElementById('aiInput');
+    var micBtn=document.getElementById('aiMicBtn');
+    aiRecognition.onstart=function(){
+      aiIsListening=true;
+      micBtn.classList.add('recording');
+      micBtn.innerHTML='⏹';
+      input.placeholder=isArabic?'جاري الاستماع...':'Listening...';
+    };
+    aiRecognition.onresult=function(e){
+      var transcript='';
+      for(var i=e.resultIndex;i<e.results.length;i++){
+        transcript+=e.results[i][0].transcript;
+      }
+      input.value=transcript;
+    };
+    aiRecognition.onend=function(){
+      aiIsListening=false;
+      micBtn.classList.remove('recording');
+      micBtn.innerHTML='🎤';
+      input.placeholder='Type or speak...';
+      // Auto-send if we got text
+      if(input.value.trim()){
+        sendAiQuestion();
+      }
+    };
+    aiRecognition.onerror=function(e){
+      aiIsListening=false;
+      micBtn.classList.remove('recording');
+      micBtn.innerHTML='🎤';
+      input.placeholder='Type or speak...';
+      if(e.error!=='no-speech'&&e.error!=='aborted'){
+        console.log('Speech error:',e.error);
+      }
+    };
+    aiRecognition.start();
+  }
+
+  function stopAiMic(){
+    if(aiRecognition){aiRecognition.stop();}
+    aiIsListening=false;
+    var micBtn=document.getElementById('aiMicBtn');
+    micBtn.classList.remove('recording');
+    micBtn.innerHTML='🎤';
+  }
   function toggleAiChat(){
     aiChatOpen=!aiChatOpen;
     document.getElementById('aiChatBox').style.display=aiChatOpen?'block':'none';
@@ -478,7 +578,9 @@ function footerHTML() {
     try{
       var r=await fetch('/api/ai-chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:q})});
       var d=await r.json();
-      loading.innerHTML='<p style="font-size:13px;color:#4da6ff;margin:0;line-height:1.5;">'+((d.success?d.answer:d.message)||'Error').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\\n/g,'<br>')+'</p>';
+      var ansText=(d.success?d.answer:d.message)||'Error';
+      loading.innerHTML='<p style="font-size:13px;color:#4da6ff;margin:0;line-height:1.5;">'+ansText.replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\\n/g,'<br>')+'</p>';
+      aiSpeak(ansText);
     }catch(e){
       loading.innerHTML='<p style="font-size:13px;color:#ff6b7a;margin:0;">Network error. Try again.</p>';
     }
