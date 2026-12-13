@@ -2913,53 +2913,46 @@ app.post('/api/ai-chat', aiLimiter, async (req, res) => {
     const user = req.session.user;
     const dbUser = user ? getUserById.get(user.id) : null;
 
-    const systemPrompt = `You are the AI Assistant for Watan First Digital's Employee Feedback System. You help employees, supervisors, and HR administrators understand and use the system.
+    const userName = isAdmin ? 'HR Admin' : (dbUser ? dbUser.full_name : 'User');
+    const userRole = isAdmin ? 'HR Admin' : (dbUser ? dbUser.role : 'unknown');
+    const systemPrompt = `AI assistant for Watan First Digital Feedback System. User: ${userName} (${userRole}). System: employees rate company & supervisors 1-5 stars monthly, supervisors rate employees, suggestion box, Employee of Month. HR has dashboard, exports, AI summary. Answer in 1-3 short sentences. Match user's language. Never share private data.`;
 
-ABOUT THE SYSTEM:
-- Anonymous feedback platform where employees rate the company (Job Satisfaction, Salary, Growth, Teamwork, Respect) and supervisors (Communication, Support, Fairness)
-- Supervisors rate employees (Performance, Punctuality, Attitude, Initiative)
-- All ratings are 1-5 stars, once per month per target, with 24-hour delete window
-- Suggestion Box: submit anonymous suggestions with speech-to-text, 1-hour draft mode
-- Employee of the Month: auto-calculated from supervisor ratings
-- Company Summary page shows overall averages
-- HR Dashboard has charts, trends, department comparison, exports, AI comment summary
-- HR can manage users, respond to suggestions, export reports, and generate AI insights
-
-CURRENT USER: ${isAdmin ? 'HR Administrator' : (dbUser ? dbUser.full_name : 'User')}, Role: ${isAdmin ? 'HR Admin' : (dbUser ? dbUser.role : 'unknown')}, Department: ${isAdmin ? 'All Departments' : (dbUser ? dbUser.department : 'unknown')}
-
-RULES:
-- Answer in simple, short sentences (2-4 sentences max)
-- If asked in Arabic, answer in Arabic
-- Only answer questions about the feedback system, the company, or general workplace topics
-- Never share other users' data, passwords, or private information
-- If you don't know something, say "I'm not sure about that. Please contact HR."
-- Be friendly and helpful`;
-
-    const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${GEMINI_API_KEY}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: systemPrompt + '\n\nUser question: ' + question.trim() }] }],
-        generationConfig: { maxOutputTokens: 300, temperature: 0.7 }
-      })
-    });
-
-    if (!resp.ok) {
+    // Try primary model, fallback to lite on 503
+    const models = ['gemini-3.8-flash-lite', 'gemini-3.8-flash'];
+    let answer = null;
+    for (const model of models) {
+      const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${GEMINI_API_KEY}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: systemPrompt + '\n\nQ: ' + question.trim() }] }],
+          generationConfig: { maxOutputTokens: 150, temperature: 0.7 }
+        })
+      });
+      if (resp.ok) {
+        const data = await resp.json();
+        answer = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+        console.log('[AI] Answered via', model, 'for', userName, ':', question.trim().substring(0, 50));
+        break;
+      }
       const errData = await resp.json().catch(() => ({}));
       const errMsg = errData?.error?.message || '';
-      console.error('[AI] Gemini error:', resp.status, JSON.stringify(errData));
-      if (resp.status === 400 && errMsg.includes('API key')) {
-        return res.status(500).json({success:false,message:'API key is invalid. Please check GEMINI_API_KEY in Render settings.'});
-      } else if (resp.status === 403) {
-        return res.status(500).json({success:false,message:'API key is not authorized. Please create a new key at aistudio.google.com/apikey'});
+      console.error('[AI] ' + model + ' error:', resp.status, errMsg.substring(0, 100));
+      if (resp.status !== 503 && resp.status !== 429) {
+        // Not a temporary error, don't retry
+        if (resp.status === 400 && errMsg.includes('API key')) {
+          return res.status(500).json({success:false,message:'API key is invalid. Check GEMINI_API_KEY.'});
+        } else if (resp.status === 403) {
+          return res.status(500).json({success:false,message:'API key not authorized.'});
+        }
+        return res.status(500).json({success:false,message:'AI error ('+resp.status+'): '+(errMsg||'Try again.')});
       }
-      return res.status(500).json({success:false,message:'AI error ('+resp.status+'): '+(errMsg||'Try again later.')});
+      // 503/429 = busy, try next model
     }
-
-    const data = await resp.json();
-    const answer = data?.candidates?.[0]?.content?.parts?.[0]?.text || 'Sorry, I could not generate a response. Please try again.';
+    if (!answer) {
+      return res.status(500).json({success:false,message:'AI is busy right now. Please try again in a moment.'});
+    }
     res.json({ success: true, answer });
-    console.log('[AI] Question from', dbUser?.full_name || 'unknown', ':', question.trim().substring(0, 50));
   } catch(e) {
     console.error('[AI] Error:', e.message);
     res.status(500).json({success:false,message:'AI assistant error. Please try again.'});
