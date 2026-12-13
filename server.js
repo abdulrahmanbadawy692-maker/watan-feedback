@@ -2010,6 +2010,19 @@ app.get('/admin/dashboard', requireAdmin, (req, res) => {
       <div style="display:flex;justify-content:space-between;margin-top:12px;padding:0 10px;"><span style="font-size:10px;color:#4a6a8a;">0</span><span style="font-size:10px;color:#4a6a8a;">5.0</span></div>
     </div>` : ''}
 
+    <!-- AI Comment Summary -->
+    <div class="card" style="border-left:4px solid #2563eb;background:linear-gradient(135deg,rgba(37,99,235,0.08),rgba(77,166,255,0.03));">
+      <h2 class="section-title" style="display:flex;align-items:center;gap:10px;">
+        <span style="font-size:22px;">🤖</span>
+        <span data-en="AI Insights — Comment Analysis" data-ar="تحليل الذكاء الاصطناعي — تحليل التعليقات">AI Insights — Comment Analysis</span>
+      </h2>
+      <p style="font-size:12px;color:#a0b4cc;margin-bottom:14px;" data-en="AI reads all anonymous comments and summarizes the key themes, concerns, and suggestions" data-ar="الذكاء الاصطناعي يقرأ جميع التعليقات المجهولة ويلخص المواضيع والمخاوف والاقتراحات الرئيسية">AI reads all anonymous comments and summarizes the key themes, concerns, and suggestions</p>
+      <div id="aiSummaryBox" style="background:rgba(37,99,235,0.06);border:1px solid rgba(37,99,235,0.2);border-radius:12px;padding:16px;min-height:60px;">
+        <p id="aiSummaryText" style="font-size:14px;color:#a0b4cc;text-align:center;margin:0;" data-en="Click the button below to generate an AI analysis of all comments." data-ar="انقر الزر أدناه لإنشاء تحليل بالذكاء الاصطناعي لجميع التعليقات.">Click the button below to generate an AI analysis of all comments.</p>
+      </div>
+      <button id="aiSummaryBtn" onclick="generateAiSummary()" style="margin-top:12px;padding:10px 24px;background:linear-gradient(135deg,#2563eb,#4da6ff);color:#fff;border:none;border-radius:10px;cursor:pointer;font-size:13px;font-weight:600;font-family:inherit;display:flex;align-items:center;gap:8px;" data-en="🤖 Generate AI Summary" data-ar="🤖 إنشاء ملخص ذكي">🤖 Generate AI Summary</button>
+    </div>
+
     <!-- Section 1: Company Ratings (Anonymous) -->
     <div class="card" style="border-left:4px solid #4da6ff;">
       <h2 class="section-title" style="display:flex;align-items:center;gap:10px;">
@@ -2127,6 +2140,21 @@ app.get('/admin/dashboard', requireAdmin, (req, res) => {
       if(d.success){wfdAlert('Response submitted!'+(status==='accepted'?' Email sent to department.':''),'success',function(){location.reload();});}
       else{wfdAlert(d.message||'Error.','error');}}
     catch(e){wfdAlert('Network error.','error');}
+  }
+  async function generateAiSummary(){
+    var btn=document.getElementById('aiSummaryBtn');
+    var box=document.getElementById('aiSummaryText');
+    btn.disabled=true;btn.textContent='⏳ Analyzing...';
+    box.style.textAlign='left';box.style.color='#a0b4cc';box.textContent='Reading all comments and generating insights...';
+    try{
+      var dept=document.getElementById('deptFilter').value;
+      var r=await fetch('/api/ai-summary'+(dept?'?dept='+encodeURIComponent(dept):''));
+      var d=await r.json();
+      if(d.success){
+        box.innerHTML='<div style="font-size:14px;color:#e0eaff;line-height:1.7;">'+d.summary.replace(/\\n/g,'<br>').replace(/\\*\\*(.+?)\\*\\*/g,'<strong style="color:#4da6ff;">$1</strong>').replace(/\\*(.+?)\\*/g,'<em>$1</em>')+'</div>';
+      }else{box.textContent=d.message||'Could not generate summary.';box.style.color='#ff6b7a';}
+    }catch(e){box.textContent='Network error. Try again.';box.style.color='#ff6b7a';}
+    btn.disabled=false;btn.innerHTML='🤖 Generate AI Summary';
   }
   function filterByDept(){
     var dept=document.getElementById('deptFilter').value;
@@ -2698,6 +2726,68 @@ app.delete('/api/admin/delete-suggestion/:id', requireAdmin, async (req, res) =>
 });
 
 // ── Start ───────────────────────────────────────────────────
+// ── AI COMMENT SUMMARY (Gemini — HR Dashboard) ────────────
+app.get('/api/ai-summary', requireAdmin, async (req, res) => {
+  try {
+    if (!GEMINI_API_KEY) return res.status(503).json({success:false,message:'AI is not configured. Add GEMINI_API_KEY in Render settings.'});
+    const filterDept = req.query.dept || '';
+    const allReviews = db.prepare('SELECT * FROM fb_reviews ORDER BY created_at DESC').all();
+    const filtered = filterDept ? allReviews.filter(r => r.department === filterDept) : allReviews;
+    const comments = filtered.filter(r => r.comment).map(r => `[${r.department}] ${r.comment}`);
+    const supComments = filtered.filter(r => r.sup_comment).map(r => `[${r.department}] ${r.sup_comment}`);
+    const suggestions = (filterDept
+      ? db.prepare("SELECT * FROM fb_suggestions WHERE department=? AND status!='draft' ORDER BY created_at DESC").all(filterDept)
+      : db.prepare("SELECT * FROM fb_suggestions WHERE status!='draft' ORDER BY created_at DESC").all()
+    ).map(s => `[${s.department}] ${s.suggestion}`);
+
+    const allText = [...comments, ...supComments].slice(0, 50);
+    const sugText = suggestions.slice(0, 20);
+
+    if (allText.length === 0 && sugText.length === 0) return res.json({success:true, summary:'No comments or suggestions to analyze yet. Data will appear after employees submit feedback with comments.'});
+
+    const prompt = `You are an HR analytics AI for Watan First Digital. Analyze these anonymous employee comments and suggestions and provide a brief, actionable summary for HR.
+
+ANONYMOUS COMMENTS FROM RATINGS (${allText.length} total):
+${allText.join('\n') || 'None'}
+
+ANONYMOUS SUGGESTIONS (${sugText.length} total):
+${sugText.join('\n') || 'None'}
+
+${filterDept ? 'FILTERED BY DEPARTMENT: ' + filterDept : 'ALL DEPARTMENTS'}
+
+Provide a summary in this format:
+1. **Overall Sentiment**: Are employees generally happy, neutral, or concerned? (1 sentence)
+2. **Top Concerns**: The 2-3 most mentioned issues or complaints
+3. **Positive Highlights**: What employees appreciate most
+4. **Suggestions Summary**: Key ideas from the suggestion box
+5. **Recommended Actions**: 2-3 specific things HR should do based on this data
+
+Keep it short and actionable — no more than 10 lines total. Use simple language.`;
+
+    const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${GEMINI_API_KEY}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: { maxOutputTokens: 500, temperature: 0.5 }
+      })
+    });
+
+    if (!resp.ok) {
+      console.error('[AI] Gemini summary error:', resp.status);
+      return res.status(500).json({success:false,message:'AI is temporarily unavailable.'});
+    }
+
+    const data = await resp.json();
+    const summary = data?.candidates?.[0]?.content?.parts?.[0]?.text || 'Could not generate summary.';
+    res.json({ success: true, summary });
+    console.log('[AI] HR summary generated (' + allText.length + ' comments, ' + sugText.length + ' suggestions)');
+  } catch(e) {
+    console.error('[AI] Summary error:', e.message);
+    res.status(500).json({success:false,message:'AI summary error.'});
+  }
+});
+
 // ── AI ASSISTANT (Gemini) ──────────────────────────────────
 const aiLimiter = rateLimit({ windowMs: 60*1000, max: 10, message: { success:false, message:'Too many AI requests. Wait a moment.' } });
 
