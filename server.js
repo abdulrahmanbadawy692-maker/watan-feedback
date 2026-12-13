@@ -572,34 +572,28 @@ function footerHTML() {
     aiMsg.style.cssText='background:rgba(77,166,255,0.1);border-radius:12px 12px 12px 4px;padding:10px 14px;max-width:85%;align-self:flex-start;';
     var aiP=document.createElement('p');
     aiP.style.cssText='font-size:13px;color:#4da6ff;margin:0;line-height:1.5;';
-    aiP.textContent='...';
+    aiP.textContent='Thinking...';
     aiMsg.appendChild(aiP);
     msgs.appendChild(aiMsg);
     msgs.scrollTop=msgs.scrollHeight;
     try{
       var r=await fetch('/api/ai-chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:q})});
-      var reader=r.body.getReader();
-      var decoder=new TextDecoder();
-      var fullText='';
+      var d=await r.json();
+      var ansText=(d.success?d.answer:d.message)||'Error';
+      // Typewriter effect
       aiP.textContent='';
-      while(true){
-        var {done,value}=await reader.read();
-        if(done)break;
-        var chunk=decoder.decode(value,{stream:true});
-        var lines=chunk.split('\\n');
-        for(var i=0;i<lines.length;i++){
-          var line=lines[i].trim();
-          if(line==='data: [DONE]')continue;
-          if(line.startsWith('data: ')){
-            try{
-              var j=JSON.parse(line.slice(6));
-              if(j.error){aiP.textContent=j.error;aiP.style.color='#ff6b7a';break;}
-              if(j.text){fullText+=j.text;aiP.textContent=fullText;msgs.scrollTop=msgs.scrollHeight;}
-            }catch(e){}
-          }
+      var idx=0;
+      function typeChar(){
+        if(idx<ansText.length){
+          aiP.textContent+=ansText.charAt(idx);
+          idx++;
+          msgs.scrollTop=msgs.scrollHeight;
+          setTimeout(typeChar,15);
+        } else {
+          aiSpeak(ansText);
         }
       }
-      if(fullText)aiSpeak(fullText);
+      typeChar();
     }catch(e){
       aiP.textContent='Network error. Try again.';
       aiP.style.color='#ff6b7a';
@@ -2957,15 +2951,11 @@ RULES:
 - If unsure, say "I'm not sure. Please contact HR."
 - Be warm and conversational`;
 
-    // Stream response for faster perceived speed
-    res.setHeader('Content-Type', 'text/event-stream');
-    res.setHeader('Cache-Control', 'no-cache');
-    res.setHeader('Connection', 'keep-alive');
-
+    // Try models with fallback
     const models = ['gemini-3.8-flash', 'gemini-2.5-flash'];
-    let success = false;
+    let answer = null;
     for (const model of models) {
-      const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse&key=${GEMINI_API_KEY}`, {
+      const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${GEMINI_API_KEY}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -2973,53 +2963,26 @@ RULES:
           generationConfig: { maxOutputTokens: 300, temperature: 0.7 }
         })
       });
-      if (resp.ok && resp.body) {
-        // Pipe the SSE stream from Gemini to the client
-        const reader = resp.body;
-        const chunks = [];
-        for await (const chunk of reader) {
-          const text = typeof chunk === 'string' ? chunk : Buffer.from(chunk).toString();
-          // Parse SSE lines from Gemini and extract text parts
-          const lines = text.split('\n');
-          for (const line of lines) {
-            if (line.startsWith('data: ')) {
-              try {
-                const json = JSON.parse(line.slice(6));
-                const part = json?.candidates?.[0]?.content?.parts?.[0]?.text;
-                if (part) {
-                  chunks.push(part);
-                  res.write('data: ' + JSON.stringify({text: part}) + '\n\n');
-                }
-              } catch(e) { /* skip non-JSON lines */ }
-            }
-          }
-        }
-        res.write('data: [DONE]\n\n');
-        res.end();
-        success = true;
-        console.log('[AI] Streamed via', model, 'for', userName, ':', question.trim().substring(0, 50));
+      if (resp.ok) {
+        const data = await resp.json();
+        answer = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+        console.log('[AI] Answered via', model, 'for', userName, ':', question.trim().substring(0, 50));
         break;
       }
-      // Check error
       const errData = await resp.json().catch(() => ({}));
       const errMsg = errData?.error?.message || '';
       console.error('[AI] ' + model + ' error:', resp.status, errMsg.substring(0, 100));
       if (resp.status !== 503 && resp.status !== 429) {
-        res.write('data: ' + JSON.stringify({error: errMsg || 'AI error ('+resp.status+')'}) + '\n\n');
-        res.write('data: [DONE]\n\n');
-        res.end();
-        success = true;
-        break;
+        return res.json({success:false,message: errMsg || 'AI error ('+resp.status+')'});
       }
     }
-    if (!success) {
-      res.write('data: ' + JSON.stringify({error: 'AI is busy. Try again in a moment.'}) + '\n\n');
-      res.write('data: [DONE]\n\n');
-      res.end();
+    if (!answer) {
+      return res.json({success:false,message:'AI is busy. Try again in a moment.'});
     }
+    res.json({ success: true, answer });
   } catch(e) {
     console.error('[AI] Error:', e.message);
-    try { res.write('data: ' + JSON.stringify({error: 'AI error. Try again.'}) + '\n\n'); res.write('data: [DONE]\n\n'); res.end(); } catch(x){}
+    res.json({success:false,message:'AI error. Try again.'});
   }
 });
 
