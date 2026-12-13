@@ -2917,8 +2917,8 @@ app.post('/api/ai-chat', aiLimiter, async (req, res) => {
     const userRole = isAdmin ? 'HR Admin' : (dbUser ? dbUser.role : 'unknown');
     const systemPrompt = `AI assistant for Watan First Digital Feedback System. User: ${userName} (${userRole}). System: employees rate company & supervisors 1-5 stars monthly, supervisors rate employees, suggestion box, Employee of Month. HR has dashboard, exports, AI summary. Answer in 1-3 short sentences. Match user's language. Never share private data.`;
 
-    // Try primary model, fallback to lite on 503
-    const models = ['gemini-3.8-flash-lite', 'gemini-3.8-flash'];
+    // Try primary model, fallback on 503/429
+    const models = ['gemini-3.8-flash', 'gemini-2.5-flash'];
     let answer = null;
     for (const model of models) {
       const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${GEMINI_API_KEY}`, {
