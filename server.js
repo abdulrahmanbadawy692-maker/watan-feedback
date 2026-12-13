@@ -564,25 +564,45 @@ function footerHTML() {
     if(!q)return;
     input.value='';
     var msgs=document.getElementById('aiMessages');
-    // Add user message
     var userMsg=document.createElement('div');
     userMsg.style.cssText='background:#132a45;border-radius:12px 12px 4px 12px;padding:10px 14px;max-width:85%;align-self:flex-end;';
     userMsg.innerHTML='<p style="font-size:13px;color:#fff;margin:0;">'+q.replace(/</g,'&lt;').replace(/>/g,'&gt;')+'</p>';
     msgs.appendChild(userMsg);
-    // Add loading
-    var loading=document.createElement('div');
-    loading.style.cssText='background:rgba(77,166,255,0.1);border-radius:12px 12px 12px 4px;padding:10px 14px;max-width:85%;align-self:flex-start;';
-    loading.innerHTML='<p style="font-size:13px;color:#4da6ff;margin:0;">Thinking...</p>';
-    msgs.appendChild(loading);
+    var aiMsg=document.createElement('div');
+    aiMsg.style.cssText='background:rgba(77,166,255,0.1);border-radius:12px 12px 12px 4px;padding:10px 14px;max-width:85%;align-self:flex-start;';
+    var aiP=document.createElement('p');
+    aiP.style.cssText='font-size:13px;color:#4da6ff;margin:0;line-height:1.5;';
+    aiP.textContent='...';
+    aiMsg.appendChild(aiP);
+    msgs.appendChild(aiMsg);
     msgs.scrollTop=msgs.scrollHeight;
     try{
       var r=await fetch('/api/ai-chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:q})});
-      var d=await r.json();
-      var ansText=(d.success?d.answer:d.message)||'Error';
-      loading.innerHTML='<p style="font-size:13px;color:#4da6ff;margin:0;line-height:1.5;">'+ansText.replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\\n/g,'<br>')+'</p>';
-      aiSpeak(ansText);
+      var reader=r.body.getReader();
+      var decoder=new TextDecoder();
+      var fullText='';
+      aiP.textContent='';
+      while(true){
+        var {done,value}=await reader.read();
+        if(done)break;
+        var chunk=decoder.decode(value,{stream:true});
+        var lines=chunk.split('\\n');
+        for(var i=0;i<lines.length;i++){
+          var line=lines[i].trim();
+          if(line==='data: [DONE]')continue;
+          if(line.startsWith('data: ')){
+            try{
+              var j=JSON.parse(line.slice(6));
+              if(j.error){aiP.textContent=j.error;aiP.style.color='#ff6b7a';break;}
+              if(j.text){fullText+=j.text;aiP.textContent=fullText;msgs.scrollTop=msgs.scrollHeight;}
+            }catch(e){}
+          }
+        }
+      }
+      if(fullText)aiSpeak(fullText);
     }catch(e){
-      loading.innerHTML='<p style="font-size:13px;color:#ff6b7a;margin:0;">Network error. Try again.</p>';
+      aiP.textContent='Network error. Try again.';
+      aiP.style.color='#ff6b7a';
     }
     msgs.scrollTop=msgs.scrollHeight;
   }
@@ -2917,11 +2937,15 @@ app.post('/api/ai-chat', aiLimiter, async (req, res) => {
     const userRole = isAdmin ? 'HR Admin' : (dbUser ? dbUser.role : 'unknown');
     const systemPrompt = `AI assistant for Watan First Digital Feedback System. User: ${userName} (${userRole}). System: employees rate company & supervisors 1-5 stars monthly, supervisors rate employees, suggestion box, Employee of Month. HR has dashboard, exports, AI summary. Answer in 1-3 short sentences. Match user's language. Never share private data.`;
 
-    // Try primary model, fallback on 503/429
+    // Stream response for faster perceived speed
+    res.setHeader('Content-Type', 'text/event-stream');
+    res.setHeader('Cache-Control', 'no-cache');
+    res.setHeader('Connection', 'keep-alive');
+
     const models = ['gemini-3.8-flash', 'gemini-2.5-flash'];
-    let answer = null;
+    let success = false;
     for (const model of models) {
-      const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${GEMINI_API_KEY}`, {
+      const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse&key=${GEMINI_API_KEY}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -2929,33 +2953,53 @@ app.post('/api/ai-chat', aiLimiter, async (req, res) => {
           generationConfig: { maxOutputTokens: 150, temperature: 0.7 }
         })
       });
-      if (resp.ok) {
-        const data = await resp.json();
-        answer = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-        console.log('[AI] Answered via', model, 'for', userName, ':', question.trim().substring(0, 50));
+      if (resp.ok && resp.body) {
+        // Pipe the SSE stream from Gemini to the client
+        const reader = resp.body;
+        const chunks = [];
+        for await (const chunk of reader) {
+          const text = typeof chunk === 'string' ? chunk : Buffer.from(chunk).toString();
+          // Parse SSE lines from Gemini and extract text parts
+          const lines = text.split('\n');
+          for (const line of lines) {
+            if (line.startsWith('data: ')) {
+              try {
+                const json = JSON.parse(line.slice(6));
+                const part = json?.candidates?.[0]?.content?.parts?.[0]?.text;
+                if (part) {
+                  chunks.push(part);
+                  res.write('data: ' + JSON.stringify({text: part}) + '\n\n');
+                }
+              } catch(e) { /* skip non-JSON lines */ }
+            }
+          }
+        }
+        res.write('data: [DONE]\n\n');
+        res.end();
+        success = true;
+        console.log('[AI] Streamed via', model, 'for', userName, ':', question.trim().substring(0, 50));
         break;
       }
+      // Check error
       const errData = await resp.json().catch(() => ({}));
       const errMsg = errData?.error?.message || '';
       console.error('[AI] ' + model + ' error:', resp.status, errMsg.substring(0, 100));
       if (resp.status !== 503 && resp.status !== 429) {
-        // Not a temporary error, don't retry
-        if (resp.status === 400 && errMsg.includes('API key')) {
-          return res.status(500).json({success:false,message:'API key is invalid. Check GEMINI_API_KEY.'});
-        } else if (resp.status === 403) {
-          return res.status(500).json({success:false,message:'API key not authorized.'});
-        }
-        return res.status(500).json({success:false,message:'AI error ('+resp.status+'): '+(errMsg||'Try again.')});
+        res.write('data: ' + JSON.stringify({error: errMsg || 'AI error ('+resp.status+')'}) + '\n\n');
+        res.write('data: [DONE]\n\n');
+        res.end();
+        success = true;
+        break;
       }
-      // 503/429 = busy, try next model
     }
-    if (!answer) {
-      return res.status(500).json({success:false,message:'AI is busy right now. Please try again in a moment.'});
+    if (!success) {
+      res.write('data: ' + JSON.stringify({error: 'AI is busy. Try again in a moment.'}) + '\n\n');
+      res.write('data: [DONE]\n\n');
+      res.end();
     }
-    res.json({ success: true, answer });
   } catch(e) {
     console.error('[AI] Error:', e.message);
-    res.status(500).json({success:false,message:'AI assistant error. Please try again.'});
+    try { res.write('data: ' + JSON.stringify({error: 'AI error. Try again.'}) + '\n\n'); res.write('data: [DONE]\n\n'); res.end(); } catch(x){}
   }
 });
 
