@@ -2876,8 +2876,13 @@ Keep it short and actionable — no more than 10 lines total. Use simple languag
     });
 
     if (!resp.ok) {
-      console.error('[AI] Gemini summary error:', resp.status);
-      return res.status(500).json({success:false,message:'AI is temporarily unavailable.'});
+      const errData2 = await resp.json().catch(() => ({}));
+      const errMsg2 = errData2?.error?.message || '';
+      console.error('[AI] Gemini summary error:', resp.status, JSON.stringify(errData2));
+      if (resp.status === 400 || resp.status === 403) {
+        return res.status(500).json({success:false,message:'API key error. Check GEMINI_API_KEY in Render.'});
+      }
+      return res.status(500).json({success:false,message:'AI error ('+resp.status+'): '+(errMsg2||'Try again later.')});
     }
 
     const data = await resp.json();
@@ -2941,8 +2946,14 @@ RULES:
 
     if (!resp.ok) {
       const errData = await resp.json().catch(() => ({}));
+      const errMsg = errData?.error?.message || '';
       console.error('[AI] Gemini error:', resp.status, JSON.stringify(errData));
-      return res.status(500).json({success:false,message:'AI is temporarily unavailable. Try again later.'});
+      if (resp.status === 400 && errMsg.includes('API key')) {
+        return res.status(500).json({success:false,message:'API key is invalid. Please check GEMINI_API_KEY in Render settings.'});
+      } else if (resp.status === 403) {
+        return res.status(500).json({success:false,message:'API key is not authorized. Please create a new key at aistudio.google.com/apikey'});
+      }
+      return res.status(500).json({success:false,message:'AI error ('+resp.status+'): '+(errMsg||'Try again later.')});
     }
 
     const data = await resp.json();
