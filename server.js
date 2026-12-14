@@ -2737,39 +2737,42 @@ ${sugText.join('\\n') || 'None'}
 
 ${filterDept ? 'DEPARTMENT: ' + filterDept : 'ALL DEPARTMENTS'}
 
-Provide analysis in this format:
-1. **Overall Sentiment**: Happy, neutral, or concerned? (1 sentence)
-2. **Top Concerns**: 2-3 most mentioned issues
-3. **Positive Highlights**: What's working well
-4. **Rating Analysis**: Which areas score lowest and need attention? What improved?
-5. **Suggestions Summary**: Key ideas from suggestion box
-6. **Recommended Actions**: 3-4 specific, practical things HR should do to improve scores and address concerns
+You MUST include ALL 6 sections below. Never skip any section. Each section must have at least 1 sentence:
 
-Keep it concise and actionable — max 15 lines. Focus on what HR can DO to improve.
-${lang === 'ar' ? 'IMPORTANT: Write the ENTIRE response in Arabic.' : ''}`;
+1. **Overall Sentiment**: Are employees happy, neutral, or concerned? (1 sentence)
+2. **Top Concerns**: The 2-3 most mentioned problems or complaints
+3. **Positive Highlights**: What employees like or what is working well
+4. **Rating Analysis**: Which rating categories score lowest? Which need improvement?
+5. **Suggestions Summary**: Main ideas from the suggestion box
+6. **Recommended Actions**: 3-4 specific, practical steps HR should take to improve
 
-    // Try models with fallback
-    const summaryModels = ['gemini-3.5-flash-lite', 'gemini-3.8-flash'];
+IMPORTANT: You MUST write all 6 sections numbered 1 through 6. Do NOT stop after just 1 or 2 sections.
+${lang === 'ar' ? 'IMPORTANT: Write the ENTIRE response in Arabic. All 6 sections must be in Arabic.' : ''}`;
+
+    // Try models with fallback + retry on busy
+    const summaryModels = ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-3.5-flash-lite'];
     let summary = null;
-    for (const model of summaryModels) {
+    for (let mi = 0; mi < summaryModels.length; mi++) {
+      const model = summaryModels[mi];
+      if (mi === 2) await new Promise(r => setTimeout(r, 2000)); // wait 2s before retry
       const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${GEMINI_API_KEY}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           contents: [{ parts: [{ text: summaryPrompt }] }],
-          generationConfig: { maxOutputTokens: 600, temperature: 0.5 }
+          generationConfig: { maxOutputTokens: 800, temperature: 0.5 }
         })
       });
       if (resp.ok) {
         const data = await resp.json();
         summary = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-        console.log('[AI] Summary via', model);
+        console.log('[AI] Summary via', model, '(attempt', mi+1, ')');
         break;
       }
       const errData2 = await resp.json().catch(() => ({}));
       const errMsg2 = errData2?.error?.message || '';
       console.error('[AI] ' + model + ' summary error:', resp.status, errMsg2.substring(0, 100));
-      if (resp.status !== 503 && resp.status !== 429) {
+      if (resp.status !== 503 && resp.status !== 429 && resp.status !== 404) {
         return res.status(500).json({success:false,message:'AI error: '+(errMsg2||'Try again.')});
       }
     }
