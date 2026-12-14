@@ -2767,7 +2767,7 @@ Write all 6 points.`;
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           contents: [{ parts: [{ text: summaryPrompt }] }],
-          generationConfig: { maxOutputTokens: 400, temperature: 0.5 }
+          generationConfig: { maxOutputTokens: 600, temperature: 0.5 }
         })
       });
       if (resp.ok) {
