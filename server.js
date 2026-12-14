@@ -2093,7 +2093,9 @@ app.get('/admin/dashboard', requireAdmin, (req, res) => {
     btn.disabled=true;btn.innerHTML='⏳ <span>Analyzing...</span>';
     document.getElementById('aiSummaryBox').style.display='block';
     aiSummaryVisible=true;
-    box.style.textAlign='left';box.style.color='#a0b4cc';box.textContent='Reading comments, ratings, and suggestions...';
+    box.style.textAlign='center';box.style.color='#a0b4cc';
+    box.innerHTML='<div style="font-size:14px;">🔄 Analyzing feedback data...<br><span style="font-size:12px;color:#4a6a8a;">This may take 10-30 seconds</span></div>';
+    var dots=0;var dotTimer=setInterval(function(){dots=(dots+1)%4;box.querySelector('div').innerHTML='🔄 Analyzing feedback data'+'.'.repeat(dots)+'<br><span style="font-size:12px;color:#4a6a8a;">This may take 10-30 seconds</span>';},500);
     try{
       var dept=document.getElementById('deptFilter').value;
       var r=await fetch('/api/ai-summary'+(dept?'?dept='+encodeURIComponent(dept):''));
@@ -2104,6 +2106,7 @@ app.get('/admin/dashboard', requireAdmin, (req, res) => {
         updEl.textContent='Last updated: '+new Date().toLocaleString()+(dept?' — '+dept+' department':'');
       }else{box.textContent=d.message||'Could not generate summary.';box.style.color='#ff6b7a';}
     }catch(e){box.textContent='Network error. Try again.';box.style.color='#ff6b7a';}
+    clearInterval(dotTimer);
     btn.disabled=false;btn.innerHTML='🔄 <span data-en="Refresh" data-ar="تحديث">Refresh</span>';
   }
   function filterByDept(){
@@ -2733,7 +2736,7 @@ Provide analysis in this format:
 Keep it concise and actionable — max 15 lines. Focus on what HR can DO to improve.`;
 
     // Try models with fallback
-    const summaryModels = ['gemini-3.8-flash', 'gemini-3.5-flash-lite'];
+    const summaryModels = ['gemini-3.5-flash-lite', 'gemini-3.8-flash'];
     let summary = null;
     for (const model of summaryModels) {
       const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${GEMINI_API_KEY}`, {
