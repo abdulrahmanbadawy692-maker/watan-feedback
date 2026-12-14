@@ -1962,6 +1962,7 @@ app.get('/admin/dashboard', requireAdmin, (req, res) => {
       </div>
       ${cachedAiSummary ? '<p id="aiLastUpdated" style="font-size:11px;color:#4a6a8a;margin:6px 0 0;">Last updated: ' + cachedAiSummary.time + (cachedAiSummary.dept ? ' — ' + cachedAiSummary.dept + ' department' : '') + '</p>' : '<p id="aiLastUpdated" style="font-size:11px;color:#4a6a8a;margin:0;display:none;"></p>'}
       <button id="aiGenerateBtn" onclick="generateAiSummary()" style="margin-top:12px;padding:10px 24px;background:linear-gradient(135deg,#2563eb,#4da6ff);color:#fff;border:none;border-radius:10px;cursor:pointer;font-size:14px;font-weight:700;font-family:inherit;display:flex;align-items:center;gap:8px;box-shadow:0 2px 10px rgba(37,99,235,0.3);" data-en="🤖 Generate AI Analysis" data-ar="🤖 إنشاء تحليل ذكي">🤖 Generate AI Analysis</button>
+      ${cachedAiSummary ? `<script>document.addEventListener('DOMContentLoaded',function(){var cl='${cachedAiSummary.lang||'en'}';var ul=localStorage.getItem('wfd_lang')||'en';if(cl!==ul){document.getElementById('aiSummaryText').innerHTML='<span data-en="Click Generate to create an AI analysis." data-ar="Click Generate">Click Generate to create an AI analysis.</span>';document.getElementById('aiSummaryText').style.textAlign='center';document.getElementById('aiSummaryText').style.direction='ltr';var u=document.querySelectorAll('[id=aiLastUpdated]');u.forEach(function(e){e.style.display='none';});}});</script>` : ''}
     </div>
 
     <!-- Section 1: Company Ratings (Anonymous) -->
@@ -2727,48 +2728,33 @@ app.get('/api/ai-summary', requireAdmin, async (req, res) => {
     if (allText.length === 0 && sugText.length === 0 && filtered.length === 0) return res.json({success:true, summary:'No feedback data to analyze yet. Data will appear after employees submit ratings and comments.'});
 
     const summaryPrompt = lang === 'ar'
-    ? `أنت محلل موارد بشرية ذكي لشركة وطن فيرست ديجيتال. حلل بيانات ملاحظات الموظفين التالية وقدم رؤى عملية لقسم الموارد البشرية.
-
+    ? `حلل هذه البيانات وأعط 6 نقاط قصيرة (جملة واحدة لكل نقطة):
 ${ratingsInfo}
-التعليقات المجهولة (${allText.length}):
-${allText.join('\\n') || 'لا يوجد'}
+تعليقات: ${allText.slice(0,20).join(' | ') || 'لا يوجد'}
+اقتراحات: ${sugText.slice(0,10).join(' | ') || 'لا يوجد'}
+${filterDept ? 'القسم: '+filterDept : ''}
 
-الاقتراحات المجهولة (${sugText.length}):
-${sugText.join('\\n') || 'لا يوجد'}
-
-${filterDept ? 'القسم: ' + filterDept : 'جميع الأقسام'}
-
-يجب أن تكتب جميع الأقسام الستة التالية باللغة العربية. لا تتوقف بعد قسم واحد أو اثنين. اكتب كل الأقسام الستة كاملة:
-
-1. **المشاعر العامة**: هل الموظفون سعداء أم محايدون أم قلقون؟ (جملة واحدة)
-2. **أبرز المخاوف**: أهم 2-3 مشاكل أو شكاوى مذكورة
-3. **النقاط الإيجابية**: ما الذي يعجب الموظفين أو ما الذي يعمل بشكل جيد
-4. **تحليل التقييمات**: ما هي فئات التقييم الأقل؟ ما الذي يحتاج تحسين؟
-5. **ملخص المقترحات**: الأفكار الرئيسية من صندوق الاقتراحات
-6. **التوصيات والإجراءات المقترحة**: 3-4 خطوات عملية محددة يجب على الموارد البشرية اتخاذها
-
-مهم جداً: اكتب جميع الأقسام الستة المرقمة من 1 إلى 6 باللغة العربية الكاملة.`
-    : `You are an HR analytics AI for Watan First Digital. Analyze the employee feedback data below and provide actionable insights for HR.
-
+اكتب بالعربي - جملة واحدة قصيرة لكل نقطة:
+1. **المشاعر العامة**: سعداء/محايدون/قلقون
+2. **أبرز المخاوف**: أهم مشكلتين
+3. **النقاط الإيجابية**: ما يعمل جيداً
+4. **تحليل التقييمات**: أقل الدرجات
+5. **ملخص المقترحات**: أهم فكرة
+6. **التوصيات**: 3 خطوات عملية
+اكتب كل الـ6 نقاط.`
+    : `Analyze this data. Give exactly 6 short points (1 sentence each):
 ${ratingsInfo}
-ANONYMOUS COMMENTS (${allText.length}):
-${allText.join('\\n') || 'None'}
+Comments: ${allText.slice(0,20).join(' | ') || 'None'}
+Suggestions: ${sugText.slice(0,10).join(' | ') || 'None'}
+${filterDept ? 'Dept: '+filterDept : ''}
 
-ANONYMOUS SUGGESTIONS (${sugText.length}):
-${sugText.join('\\n') || 'None'}
-
-${filterDept ? 'DEPARTMENT: ' + filterDept : 'ALL DEPARTMENTS'}
-
-You MUST include ALL 6 sections below. Never skip any section. Each section must have at least 1 sentence:
-
-1. **Overall Sentiment**: Are employees happy, neutral, or concerned? (1 sentence)
-2. **Top Concerns**: The 2-3 most mentioned problems or complaints
-3. **Positive Highlights**: What employees like or what is working well
-4. **Rating Analysis**: Which rating categories score lowest? Which need improvement?
-5. **Suggestions Summary**: Main ideas from the suggestion box
-6. **Recommended Actions**: 3-4 specific, practical steps HR should take to improve
-
-IMPORTANT: You MUST write all 6 sections numbered 1 through 6. Do NOT stop after just 1 or 2 sections.`;
+1. **Overall Sentiment**: happy/neutral/concerned (1 sentence)
+2. **Top Concerns**: top 2 issues
+3. **Positive Highlights**: what works well
+4. **Rating Analysis**: lowest scores
+5. **Suggestions Summary**: main idea
+6. **Recommended Actions**: 3 practical steps
+Write all 6 points.`;
 
     // Try models with fallback + retry on busy
     const summaryModels = ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-3.5-flash-lite'];
@@ -2781,7 +2767,7 @@ IMPORTANT: You MUST write all 6 sections numbered 1 through 6. Do NOT stop after
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           contents: [{ parts: [{ text: summaryPrompt }] }],
-          generationConfig: { maxOutputTokens: 800, temperature: 0.5 }
+          generationConfig: { maxOutputTokens: 400, temperature: 0.5 }
         })
       });
       if (resp.ok) {
