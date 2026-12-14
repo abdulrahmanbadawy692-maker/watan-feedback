@@ -2103,7 +2103,9 @@ app.get('/admin/dashboard', requireAdmin, (req, res) => {
     var dots=0;var dotTimer=setInterval(function(){dots=(dots+1)%4;try{box.querySelector('div').innerHTML='🔄 Analyzing feedback data'+'.'.repeat(dots)+'<br><span style="font-size:12px;color:#4a6a8a;">This may take 10-30 seconds</span>';}catch(x){}},500);
     try{
       var dept=document.getElementById('deptFilter').value;
-      var r=await fetch('/api/ai-summary'+(dept?'?dept='+encodeURIComponent(dept):''));
+      var lang=document.body.getAttribute('data-lang')==='ar'?'ar':'en';
+      var params=[];if(dept)params.push('dept='+encodeURIComponent(dept));params.push('lang='+lang);
+      var r=await fetch('/api/ai-summary?'+params.join('&'));
       var d=await r.json();
       if(d.success){
         box.style.textAlign='left';
@@ -2691,6 +2693,7 @@ app.get('/api/ai-summary', requireAdmin, async (req, res) => {
   try {
     if (!GEMINI_API_KEY) return res.status(503).json({success:false,message:'AI is not configured. Add GEMINI_API_KEY in Render settings.'});
     const filterDept = req.query.dept || '';
+    const lang = req.query.lang || 'en';
     const allReviews = db.prepare('SELECT * FROM fb_reviews ORDER BY created_at DESC').all();
     const filtered = filterDept ? allReviews.filter(r => r.department === filterDept) : allReviews;
     const comments = filtered.filter(r => r.comment).map(r => `[${r.department}] ${r.comment}`);
@@ -2740,7 +2743,8 @@ Provide analysis in this format:
 5. **Suggestions Summary**: Key ideas from suggestion box
 6. **Recommended Actions**: 3-4 specific, practical things HR should do to improve scores and address concerns
 
-Keep it concise and actionable — max 15 lines. Focus on what HR can DO to improve.`;
+Keep it concise and actionable — max 15 lines. Focus on what HR can DO to improve.
+${lang === 'ar' ? 'IMPORTANT: Write the ENTIRE response in Arabic.' : ''}`;
 
     // Try models with fallback
     const summaryModels = ['gemini-3.5-flash-lite', 'gemini-3.8-flash'];
