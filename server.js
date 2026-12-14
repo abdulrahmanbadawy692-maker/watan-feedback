@@ -2103,7 +2103,7 @@ app.get('/admin/dashboard', requireAdmin, (req, res) => {
     var dots=0;var dotTimer=setInterval(function(){dots=(dots+1)%4;try{box.querySelector('div').innerHTML='🔄 Analyzing feedback data'+'.'.repeat(dots)+'<br><span style="font-size:12px;color:#4a6a8a;">This may take 10-30 seconds</span>';}catch(x){}},500);
     try{
       var dept=document.getElementById('deptFilter').value;
-      var lang=document.body.getAttribute('data-lang')==='ar'?'ar':'en';
+      var lang=(typeof wfdLang!=='undefined'&&wfdLang==='ar')?'ar':'en';
       var params=[];if(dept)params.push('dept='+encodeURIComponent(dept));params.push('lang='+lang);
       var r=await fetch('/api/ai-summary?'+params.join('&'));
       var d=await r.json();
