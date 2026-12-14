@@ -416,191 +416,7 @@ function headerHTML(user) {
 }
 
 function footerHTML() {
-  return `<div style="text-align:center;padding:30px;color:#4a6a8a;font-size:12px;">&copy; ${new Date().getFullYear()} Watan First Digital. <span data-en="All rights reserved." data-ar="جميع الحقوق محفوظة.">All rights reserved.</span></div>
-  <!-- AI Assistant Chat Widget -->
-  <div id="aiChat" style="position:fixed;bottom:20px;right:20px;z-index:996;">
-    <div id="aiChatBox" style="display:none;width:340px;max-width:calc(100vw - 40px);background:#0f2035;border:1px solid rgba(77,166,255,0.3);border-radius:16px;box-shadow:0 10px 40px rgba(0,0,0,0.5);overflow:hidden;margin-bottom:12px;">
-      <div style="background:linear-gradient(135deg,#2563eb,#1a3a6b);padding:14px 18px;display:flex;align-items:center;justify-content:space-between;">
-        <div style="display:flex;align-items:center;gap:10px;">
-          <span style="font-size:22px;">🤖</span>
-          <div>
-            <p style="color:#fff;font-size:14px;font-weight:700;margin:0;" data-en="AI Assistant" data-ar="المساعد الذكي">AI Assistant</p>
-            <p style="color:rgba(255,255,255,0.6);font-size:10px;margin:0;" data-en="Ask me anything about the system" data-ar="اسألني أي شيء عن النظام">Ask me anything about the system</p>
-          </div>
-        </div>
-        <button onclick="toggleAiChat()" style="background:none;border:none;color:#fff;font-size:18px;cursor:pointer;padding:4px;">✕</button>
-      </div>
-      <div id="aiMessages" style="height:280px;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:10px;">
-        <div style="background:rgba(77,166,255,0.1);border-radius:12px 12px 12px 4px;padding:10px 14px;max-width:85%;align-self:flex-start;">
-          <p style="font-size:13px;color:#4da6ff;margin:0;" data-en="Hello! I'm your AI assistant. Ask me anything about the feedback system — ratings, suggestions, how features work, or any help you need." data-ar="مرحباً! أنا المساعد الذكي. اسألني أي شيء عن نظام التقييم — التقييمات، الاقتراحات، كيف تعمل الميزات، أو أي مساعدة تحتاجها.">Hello! I'm your AI assistant. Ask me anything about the feedback system — ratings, suggestions, how features work, or any help you need.</p>
-        </div>
-      </div>
-      <div style="padding:8px 10px;border-top:1px solid rgba(77,166,255,0.15);display:flex;gap:5px;align-items:center;">
-        <input type="text" id="aiInput" placeholder="Type or speak..." style="flex:1;min-width:0;padding:8px 10px;font-size:13px;color:#fff;background:#132a45;border:1px solid rgba(77,166,255,0.2);border-radius:10px;font-family:inherit;outline:none;" onkeydown="if(event.key==='Enter')sendAiQuestion()">
-        <button id="aiMicBtn" onclick="toggleAiMic()" title="Voice input" style="width:34px;height:34px;border-radius:50%;background:#132a45;border:1px solid rgba(77,166,255,0.3);color:#4da6ff;cursor:pointer;font-size:14px;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:all .3s;">🎤</button>
-        <button id="aiSpeakerBtn" onclick="toggleAiTTS()" title="Toggle voice replies" style="width:34px;height:34px;border-radius:50%;background:#132a45;border:1px solid rgba(77,166,255,0.3);color:#4da6ff;cursor:pointer;font-size:14px;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:all .3s;opacity:0.5;">🔊</button>
-        <button onclick="sendAiQuestion()" style="width:34px;height:34px;background:linear-gradient(135deg,#2563eb,#4da6ff);color:#fff;border:none;border-radius:50%;cursor:pointer;font-size:14px;font-weight:600;font-family:inherit;flex-shrink:0;display:flex;align-items:center;justify-content:center;">➤</button>
-      </div>
-    </div>
-    <button id="aiFab" onclick="toggleAiChat()" style="width:56px;height:56px;border-radius:50%;background:linear-gradient(135deg,#2563eb,#4da6ff);color:#fff;border:none;cursor:pointer;font-size:26px;box-shadow:0 4px 20px rgba(37,99,235,0.4);transition:transform .2s;display:flex;align-items:center;justify-content:center;margin-left:auto;">🤖</button>
-  </div>
-  <style>
-    #aiFab:hover{transform:scale(1.1);}
-    body.light-mode #aiChatBox{background:#fff !important;border-color:#d1d5db !important;}
-    body.light-mode #aiChatBox #aiMessages{background:#f8f9fa;}
-    body.light-mode #aiInput{background:#f1f5f9 !important;color:#1a1a2e !important;border-color:#d1d5db !important;}
-    body.light-mode #aiMessages div[style*="background:rgba(77,166,255,0.1)"] p{color:#2563eb !important;}
-    body.light-mode #aiMessages div[style*="background:#132a45"] p{color:#fff !important;}
-    #aiMicBtn.recording{background:#ff4444 !important;color:#fff !important;border-color:#ff4444 !important;animation:micPulse 1s infinite;}
-    #aiSpeakerBtn.active{opacity:1 !important;background:rgba(77,166,255,0.2) !important;}
-    @keyframes micPulse{0%,100%{box-shadow:0 0 0 0 rgba(255,68,68,0.4);}50%{box-shadow:0 0 0 8px rgba(255,68,68,0);}}
-    body.light-mode #aiMicBtn{background:#f1f5f9 !important;border-color:#d1d5db !important;color:#2563eb !important;}
-    body.light-mode #aiSpeakerBtn{background:#f1f5f9 !important;border-color:#d1d5db !important;color:#2563eb !important;}
-    body.light-mode #aiMicBtn.recording{background:#ff4444 !important;color:#fff !important;border-color:#ff4444 !important;}
-  </style>
-  <script>
-  var aiChatOpen=false;
-  var aiTTSEnabled=false;
-  var aiRecognition=null;
-  var aiIsListening=false;
-
-  // Text-to-Speech: AI reads its answer out loud
-  function aiSpeak(text){
-    if(!aiTTSEnabled||!window.speechSynthesis)return;
-    window.speechSynthesis.cancel();
-    var clean=text.replace(/<[^>]*>/g,'').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&').replace(/\\n/g,' ');
-    if(!clean.trim())return;
-    var utter=new SpeechSynthesisUtterance(clean);
-    // Detect language: if mostly Arabic characters, use Arabic
-    var arabicChars=clean.match(/[\\u0600-\\u06FF]/g);
-    if(arabicChars && arabicChars.length > clean.length*0.3){
-      utter.lang='ar-SA';
-    } else {
-      utter.lang='en-US';
-    }
-    utter.rate=0.95;
-    utter.pitch=1;
-    window.speechSynthesis.speak(utter);
-  }
-
-  function toggleAiTTS(){
-    aiTTSEnabled=!aiTTSEnabled;
-    var btn=document.getElementById('aiSpeakerBtn');
-    btn.classList.toggle('active',aiTTSEnabled);
-    btn.title=aiTTSEnabled?'Voice replies ON':'Voice replies OFF';
-    if(!aiTTSEnabled)window.speechSynthesis.cancel();
-  }
-
-  // Speech-to-Text: user speaks into the chat
-  function toggleAiMic(){
-    if(!('webkitSpeechRecognition' in window || 'SpeechRecognition' in window)){
-      alert('Voice input is not supported in this browser. Please use Chrome.');
-      return;
-    }
-    if(aiIsListening){
-      stopAiMic();
-      return;
-    }
-    var SpeechRec=window.SpeechRecognition||window.webkitSpeechRecognition;
-    aiRecognition=new SpeechRec();
-    aiRecognition.continuous=false;
-    aiRecognition.interimResults=true;
-    // Detect page language for speech recognition
-    var isArabic=document.documentElement.lang==='ar'||document.body.getAttribute('data-lang')==='ar';
-    aiRecognition.lang=isArabic?'ar-SA':'en-US';
-    var input=document.getElementById('aiInput');
-    var micBtn=document.getElementById('aiMicBtn');
-    aiRecognition.onstart=function(){
-      aiIsListening=true;
-      micBtn.classList.add('recording');
-      micBtn.innerHTML='⏹';
-      input.placeholder=isArabic?'جاري الاستماع...':'Listening...';
-    };
-    aiRecognition.onresult=function(e){
-      var transcript='';
-      for(var i=e.resultIndex;i<e.results.length;i++){
-        transcript+=e.results[i][0].transcript;
-      }
-      input.value=transcript;
-    };
-    aiRecognition.onend=function(){
-      aiIsListening=false;
-      micBtn.classList.remove('recording');
-      micBtn.innerHTML='🎤';
-      input.placeholder='Type or speak...';
-      // Auto-send if we got text
-      if(input.value.trim()){
-        sendAiQuestion();
-      }
-    };
-    aiRecognition.onerror=function(e){
-      aiIsListening=false;
-      micBtn.classList.remove('recording');
-      micBtn.innerHTML='🎤';
-      input.placeholder='Type or speak...';
-      if(e.error!=='no-speech'&&e.error!=='aborted'){
-        console.log('Speech error:',e.error);
-      }
-    };
-    aiRecognition.start();
-  }
-
-  function stopAiMic(){
-    if(aiRecognition){aiRecognition.stop();}
-    aiIsListening=false;
-    var micBtn=document.getElementById('aiMicBtn');
-    micBtn.classList.remove('recording');
-    micBtn.innerHTML='🎤';
-  }
-  function toggleAiChat(){
-    aiChatOpen=!aiChatOpen;
-    document.getElementById('aiChatBox').style.display=aiChatOpen?'block':'none';
-    document.getElementById('aiFab').style.display=aiChatOpen?'none':'flex';
-    if(aiChatOpen)document.getElementById('aiInput').focus();
-  }
-  async function sendAiQuestion(){
-    var input=document.getElementById('aiInput');
-    var q=input.value.trim();
-    if(!q)return;
-    input.value='';
-    var msgs=document.getElementById('aiMessages');
-    var userMsg=document.createElement('div');
-    userMsg.style.cssText='background:#132a45;border-radius:12px 12px 4px 12px;padding:10px 14px;max-width:85%;align-self:flex-end;';
-    userMsg.innerHTML='<p style="font-size:13px;color:#fff;margin:0;">'+q.replace(/</g,'&lt;').replace(/>/g,'&gt;')+'</p>';
-    msgs.appendChild(userMsg);
-    var aiMsg=document.createElement('div');
-    aiMsg.style.cssText='background:rgba(77,166,255,0.1);border-radius:12px 12px 12px 4px;padding:10px 14px;max-width:85%;align-self:flex-start;';
-    var aiP=document.createElement('p');
-    aiP.style.cssText='font-size:13px;color:#4da6ff;margin:0;line-height:1.5;';
-    aiP.textContent='Thinking...';
-    aiMsg.appendChild(aiP);
-    msgs.appendChild(aiMsg);
-    msgs.scrollTop=msgs.scrollHeight;
-    try{
-      var r=await fetch('/api/ai-chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:q})});
-      var d=await r.json();
-      var ansText=(d.success?d.answer:d.message)||'Error';
-      // Typewriter effect
-      aiP.textContent='';
-      var idx=0;
-      function typeChar(){
-        if(idx<ansText.length){
-          aiP.textContent+=ansText.charAt(idx);
-          idx++;
-          msgs.scrollTop=msgs.scrollHeight;
-          setTimeout(typeChar,15);
-        } else {
-          aiSpeak(ansText);
-        }
-      }
-      typeChar();
-    }catch(e){
-      aiP.textContent='Network error. Try again.';
-      aiP.style.color='#ff6b7a';
-    }
-    msgs.scrollTop=msgs.scrollHeight;
-  }
-  </script>`;
+  return `<div style="text-align:center;padding:30px;color:#4a6a8a;font-size:12px;">&copy; ${new Date().getFullYear()} Watan First Digital. <span data-en="All rights reserved." data-ar="جميع الحقوق محفوظة.">All rights reserved.</span></div>`;
 }
 
 function starsHTML(name, labelEn, labelAr) {
@@ -2126,17 +1942,23 @@ app.get('/admin/dashboard', requireAdmin, (req, res) => {
       <div style="display:flex;justify-content:space-between;margin-top:12px;padding:0 10px;"><span style="font-size:10px;color:#4a6a8a;">0</span><span style="font-size:10px;color:#4a6a8a;">5.0</span></div>
     </div>` : ''}
 
-    <!-- AI Comment Summary -->
+    <!-- AI Insights — Comment & Rating Analysis -->
     <div class="card" style="border-left:4px solid #2563eb;background:linear-gradient(135deg,rgba(37,99,235,0.08),rgba(77,166,255,0.03));">
-      <h2 class="section-title" style="display:flex;align-items:center;gap:10px;">
-        <span style="font-size:22px;">🤖</span>
-        <span data-en="AI Insights — Comment Analysis" data-ar="تحليل الذكاء الاصطناعي — تحليل التعليقات">AI Insights — Comment Analysis</span>
-      </h2>
-      <p style="font-size:12px;color:#a0b4cc;margin-bottom:14px;" data-en="AI reads all anonymous comments and summarizes the key themes, concerns, and suggestions" data-ar="الذكاء الاصطناعي يقرأ جميع التعليقات المجهولة ويلخص المواضيع والمخاوف والاقتراحات الرئيسية">AI reads all anonymous comments and summarizes the key themes, concerns, and suggestions</p>
-      <div id="aiSummaryBox" style="background:rgba(37,99,235,0.06);border:1px solid rgba(37,99,235,0.2);border-radius:12px;padding:16px;min-height:60px;">
-        <p id="aiSummaryText" style="font-size:14px;color:#a0b4cc;text-align:center;margin:0;" data-en="Click the button below to generate an AI analysis of all comments." data-ar="انقر الزر أدناه لإنشاء تحليل بالذكاء الاصطناعي لجميع التعليقات.">Click the button below to generate an AI analysis of all comments.</p>
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
+        <h2 class="section-title" style="display:flex;align-items:center;gap:10px;margin:0;">
+          <span style="font-size:22px;">🤖</span>
+          <span data-en="AI Insights" data-ar="تحليل الذكاء الاصطناعي">AI Insights</span>
+        </h2>
+        <div style="display:flex;gap:6px;align-items:center;">
+          <button id="aiRefreshBtn" onclick="generateAiSummary()" title="Refresh" style="padding:6px 14px;background:linear-gradient(135deg,#2563eb,#4da6ff);color:#fff;border:none;border-radius:8px;cursor:pointer;font-size:12px;font-weight:600;font-family:inherit;display:flex;align-items:center;gap:5px;">🔄 <span data-en="Refresh" data-ar="تحديث">Refresh</span></button>
+          <button id="aiHideBtn" onclick="toggleAiSummary()" title="Hide/Show" style="padding:6px 14px;background:rgba(77,166,255,0.15);color:#4da6ff;border:1px solid rgba(77,166,255,0.3);border-radius:8px;cursor:pointer;font-size:12px;font-weight:600;font-family:inherit;display:flex;align-items:center;gap:5px;">👁 <span data-en="Hide" data-ar="إخفاء">Hide</span></button>
+        </div>
       </div>
-      <button id="aiSummaryBtn" onclick="generateAiSummary()" style="margin-top:12px;padding:10px 24px;background:linear-gradient(135deg,#2563eb,#4da6ff);color:#fff;border:none;border-radius:10px;cursor:pointer;font-size:13px;font-weight:600;font-family:inherit;display:flex;align-items:center;gap:8px;" data-en="🤖 Generate AI Summary" data-ar="🤖 إنشاء ملخص ذكي">🤖 Generate AI Summary</button>
+      <p style="font-size:12px;color:#a0b4cc;margin:8px 0 4px;" data-en="AI analyzes comments, suggestions, and ratings to give improvement recommendations" data-ar="الذكاء الاصطناعي يحلل التعليقات والاقتراحات والتقييمات ويقدم توصيات للتحسين">AI analyzes comments, suggestions, and ratings to give improvement recommendations</p>
+      <p id="aiLastUpdated" style="font-size:11px;color:#4a6a8a;margin:0 0 12px;display:none;"></p>
+      <div id="aiSummaryBox" style="background:rgba(37,99,235,0.06);border:1px solid rgba(37,99,235,0.2);border-radius:12px;padding:16px;min-height:60px;">
+        <p id="aiSummaryText" style="font-size:14px;color:#a0b4cc;text-align:center;margin:0;" data-en="Click Refresh to generate an AI analysis of comments, ratings, and suggestions." data-ar="انقر تحديث لإنشاء تحليل بالذكاء الاصطناعي للتعليقات والتقييمات والاقتراحات.">Click Refresh to generate an AI analysis of comments, ratings, and suggestions.</p>
+      </div>
     </div>
 
     <!-- Section 1: Company Ratings (Anonymous) -->
@@ -2257,20 +2079,32 @@ app.get('/admin/dashboard', requireAdmin, (req, res) => {
       else{wfdAlert(d.message||'Error.','error');}}
     catch(e){wfdAlert('Network error.','error');}
   }
+  var aiSummaryVisible=true;
+  function toggleAiSummary(){
+    aiSummaryVisible=!aiSummaryVisible;
+    document.getElementById('aiSummaryBox').style.display=aiSummaryVisible?'block':'none';
+    var hideBtn=document.getElementById('aiHideBtn');
+    hideBtn.innerHTML=aiSummaryVisible?'👁 <span data-en="Hide" data-ar="إخفاء">Hide</span>':'👁 <span data-en="Show" data-ar="إظهار">Show</span>';
+  }
   async function generateAiSummary(){
-    var btn=document.getElementById('aiSummaryBtn');
+    var btn=document.getElementById('aiRefreshBtn');
     var box=document.getElementById('aiSummaryText');
-    btn.disabled=true;btn.textContent='⏳ Analyzing...';
-    box.style.textAlign='left';box.style.color='#a0b4cc';box.textContent='Reading all comments and generating insights...';
+    var updEl=document.getElementById('aiLastUpdated');
+    btn.disabled=true;btn.innerHTML='⏳ <span>Analyzing...</span>';
+    document.getElementById('aiSummaryBox').style.display='block';
+    aiSummaryVisible=true;
+    box.style.textAlign='left';box.style.color='#a0b4cc';box.textContent='Reading comments, ratings, and suggestions...';
     try{
       var dept=document.getElementById('deptFilter').value;
       var r=await fetch('/api/ai-summary'+(dept?'?dept='+encodeURIComponent(dept):''));
       var d=await r.json();
       if(d.success){
         box.innerHTML='<div style="font-size:14px;color:#e0eaff;line-height:1.7;">'+d.summary.replace(/\\n/g,'<br>').replace(/\\*\\*(.+?)\\*\\*/g,'<strong style="color:#4da6ff;">$1</strong>').replace(/\\*(.+?)\\*/g,'<em>$1</em>')+'</div>';
+        updEl.style.display='block';
+        updEl.textContent='Last updated: '+new Date().toLocaleString()+(dept?' — '+dept+' department':'');
       }else{box.textContent=d.message||'Could not generate summary.';box.style.color='#ff6b7a';}
     }catch(e){box.textContent='Network error. Try again.';box.style.color='#ff6b7a';}
-    btn.disabled=false;btn.innerHTML='🤖 Generate AI Summary';
+    btn.disabled=false;btn.innerHTML='🔄 <span data-en="Refresh" data-ar="تحديث">Refresh</span>';
   }
   function filterByDept(){
     var dept=document.getElementById('deptFilter').value;
@@ -2859,48 +2693,71 @@ app.get('/api/ai-summary', requireAdmin, async (req, res) => {
     const allText = [...comments, ...supComments].slice(0, 50);
     const sugText = suggestions.slice(0, 20);
 
-    if (allText.length === 0 && sugText.length === 0) return res.json({success:true, summary:'No comments or suggestions to analyze yet. Data will appear after employees submit feedback with comments.'});
+    // Also gather ratings data for improvement suggestions
+    const companyFields = ['job_satisfaction','salary_benefits','growth','teamwork','respect'];
+    const supFields = ['communication','support','fairness'];
+    const empFields = ['performance','punctuality','attitude','initiative'];
 
-    const prompt = `You are an HR analytics AI for Watan First Digital. Analyze these anonymous employee comments and suggestions and provide a brief, actionable summary for HR.
-
-ANONYMOUS COMMENTS FROM RATINGS (${allText.length} total):
-${allText.join('\n') || 'None'}
-
-ANONYMOUS SUGGESTIONS (${sugText.length} total):
-${sugText.join('\n') || 'None'}
-
-${filterDept ? 'FILTERED BY DEPARTMENT: ' + filterDept : 'ALL DEPARTMENTS'}
-
-Provide a summary in this format:
-1. **Overall Sentiment**: Are employees generally happy, neutral, or concerned? (1 sentence)
-2. **Top Concerns**: The 2-3 most mentioned issues or complaints
-3. **Positive Highlights**: What employees appreciate most
-4. **Suggestions Summary**: Key ideas from the suggestion box
-5. **Recommended Actions**: 2-3 specific things HR should do based on this data
-
-Keep it short and actionable — no more than 10 lines total. Use simple language.`;
-
-    const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${GEMINI_API_KEY}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: { maxOutputTokens: 500, temperature: 0.5 }
-      })
-    });
-
-    if (!resp.ok) {
-      const errData2 = await resp.json().catch(() => ({}));
-      const errMsg2 = errData2?.error?.message || '';
-      console.error('[AI] Gemini summary error:', resp.status, JSON.stringify(errData2));
-      if (resp.status === 400 || resp.status === 403) {
-        return res.status(500).json({success:false,message:'API key error. Check GEMINI_API_KEY in Render.'});
-      }
-      return res.status(500).json({success:false,message:'AI error ('+resp.status+'): '+(errMsg2||'Try again later.')});
+    let ratingsInfo = '';
+    if (filtered.length > 0) {
+      const avgR = (arr, key) => { const vals = arr.filter(r=>r[key]).map(r=>r[key]); return vals.length ? (vals.reduce((a,b)=>a+b,0)/vals.length).toFixed(1) : 'N/A'; };
+      ratingsInfo = 'AVERAGE RATINGS (1-5 scale):\\n';
+      ratingsInfo += 'Company: ' + companyFields.map(f => f.replace(/_/g,' ') + ': ' + avgR(filtered, f)).join(', ') + '\\n';
+      const supReviews = filtered.filter(r => r.target_type === 'supervisor');
+      if (supReviews.length) ratingsInfo += 'Supervisors: ' + supFields.map(f => f + ': ' + avgR(supReviews, f)).join(', ') + '\\n';
+      const empReviews = filtered.filter(r => r.target_type === 'employee');
+      if (empReviews.length) ratingsInfo += 'Employees: ' + empFields.map(f => f + ': ' + avgR(empReviews, f)).join(', ') + '\\n';
     }
 
-    const data = await resp.json();
-    const summary = data?.candidates?.[0]?.content?.parts?.[0]?.text || 'Could not generate summary.';
+    if (allText.length === 0 && sugText.length === 0 && filtered.length === 0) return res.json({success:true, summary:'No feedback data to analyze yet. Data will appear after employees submit ratings and comments.'});
+
+    const summaryPrompt = `You are an HR analytics AI for Watan First Digital. Analyze the employee feedback data below and provide actionable insights for HR.
+
+${ratingsInfo}
+ANONYMOUS COMMENTS (${allText.length}):
+${allText.join('\\n') || 'None'}
+
+ANONYMOUS SUGGESTIONS (${sugText.length}):
+${sugText.join('\\n') || 'None'}
+
+${filterDept ? 'DEPARTMENT: ' + filterDept : 'ALL DEPARTMENTS'}
+
+Provide analysis in this format:
+1. **Overall Sentiment**: Happy, neutral, or concerned? (1 sentence)
+2. **Top Concerns**: 2-3 most mentioned issues
+3. **Positive Highlights**: What's working well
+4. **Rating Analysis**: Which areas score lowest and need attention? What improved?
+5. **Suggestions Summary**: Key ideas from suggestion box
+6. **Recommended Actions**: 3-4 specific, practical things HR should do to improve scores and address concerns
+
+Keep it concise and actionable — max 15 lines. Focus on what HR can DO to improve.`;
+
+    // Try models with fallback
+    const summaryModels = ['gemini-3.8-flash', 'gemini-3.5-flash-lite'];
+    let summary = null;
+    for (const model of summaryModels) {
+      const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${GEMINI_API_KEY}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: summaryPrompt }] }],
+          generationConfig: { maxOutputTokens: 600, temperature: 0.5 }
+        })
+      });
+      if (resp.ok) {
+        const data = await resp.json();
+        summary = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+        console.log('[AI] Summary via', model);
+        break;
+      }
+      const errData2 = await resp.json().catch(() => ({}));
+      const errMsg2 = errData2?.error?.message || '';
+      console.error('[AI] ' + model + ' summary error:', resp.status, errMsg2.substring(0, 100));
+      if (resp.status !== 503 && resp.status !== 429) {
+        return res.status(500).json({success:false,message:'AI error: '+(errMsg2||'Try again.')});
+      }
+    }
+    if (!summary) return res.status(500).json({success:false,message:'AI is busy. Try again in a moment.'});
     res.json({ success: true, summary });
     console.log('[AI] HR summary generated (' + allText.length + ' comments, ' + sugText.length + ' suggestions)');
   } catch(e) {
@@ -2909,82 +2766,7 @@ Keep it short and actionable — no more than 10 lines total. Use simple languag
   }
 });
 
-// ── AI ASSISTANT (Gemini) ──────────────────────────────────
-const aiLimiter = rateLimit({ windowMs: 60*1000, max: 10, message: { success:false, message:'Too many AI requests. Wait a moment.' } });
-
-app.post('/api/ai-chat', aiLimiter, async (req, res) => {
-  // Allow both employee and admin sessions
-  if (!req.session || (!req.session.user && !req.session.admin)) {
-    return res.status(401).json({success:false,message:'Session expired. Please log in again.'});
-  }
-  try {
-    if (!GEMINI_API_KEY) return res.status(503).json({success:false,message:'AI assistant is not configured.'});
-    const { question } = req.body;
-    if (!question || question.trim().length < 2) return res.status(400).json({success:false,message:'Please type a question.'});
-    if (question.length > 500) return res.status(400).json({success:false,message:'Question too long (max 500 characters).'});
-
-    const isAdmin = !!req.session.admin;
-    const user = req.session.user;
-    const dbUser = user ? getUserById.get(user.id) : null;
-
-    const userName = isAdmin ? 'HR Admin' : (dbUser ? dbUser.full_name : 'User');
-    const userRole = isAdmin ? 'HR Admin' : (dbUser ? dbUser.role : 'unknown');
-    const systemPrompt = `You are the AI Assistant for Watan First Digital's Employee Feedback System. You are friendly and helpful.
-
-SYSTEM FEATURES:
-- Employees rate the company (Job Satisfaction, Salary, Growth, Teamwork, Respect) and their supervisors (Communication, Support, Fairness) using 1-5 stars, once per month
-- Supervisors rate employees (Performance, Punctuality, Attitude, Initiative)
-- Ratings have a 24-hour delete window, then they become permanent
-- Suggestion Box: employees submit anonymous suggestions with optional voice input
-- Employee of the Month: auto-calculated from supervisor ratings
-- Company Summary page shows overall averages
-- HR Dashboard: charts, trends, department comparison, exports, AI comment summary, manage users
-
-CURRENT USER: ${userName}, Role: ${userRole}
-
-RULES:
-- Give complete, helpful answers in 2-4 sentences
-- If the user writes in Arabic, reply in Arabic. If in English, reply in English
-- Only answer about the feedback system, the company, or general workplace topics
-- Never share other users' data or passwords
-- If someone asks for a summary of feedbacks or ratings data, tell them: "For feedback summaries, go to the HR Dashboard and click 'Generate AI Summary' — it reads all the real data and gives a full analysis."
-- If unsure, say "I'm not sure. Please contact HR."
-- Be warm and conversational`;
-
-    // Try models with fallback
-    const models = ['gemini-3.8-flash', 'gemini-3.5-flash-lite'];
-    let answer = null;
-    for (const model of models) {
-      const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${GEMINI_API_KEY}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: systemPrompt + '\n\nQ: ' + question.trim() }] }],
-          generationConfig: { maxOutputTokens: 300, temperature: 0.7 }
-        })
-      });
-      if (resp.ok) {
-        const data = await resp.json();
-        answer = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-        console.log('[AI] Answered via', model, 'for', userName, ':', question.trim().substring(0, 50));
-        break;
-      }
-      const errData = await resp.json().catch(() => ({}));
-      const errMsg = errData?.error?.message || '';
-      console.error('[AI] ' + model + ' error:', resp.status, errMsg.substring(0, 100));
-      if (resp.status !== 503 && resp.status !== 429) {
-        return res.json({success:false,message: errMsg || 'AI error ('+resp.status+')'});
-      }
-    }
-    if (!answer) {
-      return res.json({success:false,message:'AI is busy. Try again in a moment.'});
-    }
-    res.json({ success: true, answer });
-  } catch(e) {
-    console.error('[AI] Error:', e.message);
-    res.json({success:false,message:'AI error. Try again.'});
-  }
-});
+// (AI Chat widget removed — AI Insights on HR Dashboard is the AI feature)
 
 app.listen(PORT, async () => {
   console.log(`\n=============================================`);
