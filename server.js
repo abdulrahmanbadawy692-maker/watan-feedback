@@ -2726,7 +2726,29 @@ app.get('/api/ai-summary', requireAdmin, async (req, res) => {
 
     if (allText.length === 0 && sugText.length === 0 && filtered.length === 0) return res.json({success:true, summary:'No feedback data to analyze yet. Data will appear after employees submit ratings and comments.'});
 
-    const summaryPrompt = `You are an HR analytics AI for Watan First Digital. Analyze the employee feedback data below and provide actionable insights for HR.
+    const summaryPrompt = lang === 'ar'
+    ? `أنت محلل موارد بشرية ذكي لشركة وطن فيرست ديجيتال. حلل بيانات ملاحظات الموظفين التالية وقدم رؤى عملية لقسم الموارد البشرية.
+
+${ratingsInfo}
+التعليقات المجهولة (${allText.length}):
+${allText.join('\\n') || 'لا يوجد'}
+
+الاقتراحات المجهولة (${sugText.length}):
+${sugText.join('\\n') || 'لا يوجد'}
+
+${filterDept ? 'القسم: ' + filterDept : 'جميع الأقسام'}
+
+يجب أن تكتب جميع الأقسام الستة التالية باللغة العربية. لا تتوقف بعد قسم واحد أو اثنين. اكتب كل الأقسام الستة كاملة:
+
+1. **المشاعر العامة**: هل الموظفون سعداء أم محايدون أم قلقون؟ (جملة واحدة)
+2. **أبرز المخاوف**: أهم 2-3 مشاكل أو شكاوى مذكورة
+3. **النقاط الإيجابية**: ما الذي يعجب الموظفين أو ما الذي يعمل بشكل جيد
+4. **تحليل التقييمات**: ما هي فئات التقييم الأقل؟ ما الذي يحتاج تحسين؟
+5. **ملخص المقترحات**: الأفكار الرئيسية من صندوق الاقتراحات
+6. **التوصيات والإجراءات المقترحة**: 3-4 خطوات عملية محددة يجب على الموارد البشرية اتخاذها
+
+مهم جداً: اكتب جميع الأقسام الستة المرقمة من 1 إلى 6 باللغة العربية الكاملة.`
+    : `You are an HR analytics AI for Watan First Digital. Analyze the employee feedback data below and provide actionable insights for HR.
 
 ${ratingsInfo}
 ANONYMOUS COMMENTS (${allText.length}):
@@ -2746,8 +2768,7 @@ You MUST include ALL 6 sections below. Never skip any section. Each section must
 5. **Suggestions Summary**: Main ideas from the suggestion box
 6. **Recommended Actions**: 3-4 specific, practical steps HR should take to improve
 
-IMPORTANT: You MUST write all 6 sections numbered 1 through 6. Do NOT stop after just 1 or 2 sections.
-${lang === 'ar' ? 'IMPORTANT: Write the ENTIRE response in Arabic. All 6 sections must be in Arabic.' : ''}`;
+IMPORTANT: You MUST write all 6 sections numbered 1 through 6. Do NOT stop after just 1 or 2 sections.`;
 
     // Try models with fallback + retry on busy
     const summaryModels = ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-3.5-flash-lite'];
