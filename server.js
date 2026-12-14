@@ -16,6 +16,7 @@ const SUPABASE_KEY = process.env.SUPABASE_KEY || '';
 const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, { realtime: { transport: WebSocket } });
 const BREVO_API_KEY = process.env.BREVO_API_KEY || '';
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY || '';
+let cachedAiSummary = null; // {text, time, dept} — cached last AI summary for instant display
 const SMTP_FROM_ADDR = 'abdulrahmanbadawy692@gmail.com';
 
 // ── SQLite Setup ────────────────────────────────────────────
@@ -1957,8 +1958,10 @@ app.get('/admin/dashboard', requireAdmin, (req, res) => {
       <p style="font-size:12px;color:#a0b4cc;margin:8px 0 4px;" data-en="AI analyzes comments, suggestions, and ratings to give improvement recommendations" data-ar="الذكاء الاصطناعي يحلل التعليقات والاقتراحات والتقييمات ويقدم توصيات للتحسين">AI analyzes comments, suggestions, and ratings to give improvement recommendations</p>
       <p id="aiLastUpdated" style="font-size:11px;color:#4a6a8a;margin:0 0 12px;display:none;"></p>
       <div id="aiSummaryBox" style="background:rgba(37,99,235,0.06);border:1px solid rgba(37,99,235,0.2);border-radius:12px;padding:16px;min-height:60px;">
-        <p id="aiSummaryText" style="font-size:14px;color:#a0b4cc;text-align:center;margin:0;" data-en="Click Refresh to generate an AI analysis of comments, ratings, and suggestions." data-ar="انقر تحديث لإنشاء تحليل بالذكاء الاصطناعي للتعليقات والتقييمات والاقتراحات.">Click Refresh to generate an AI analysis of comments, ratings, and suggestions.</p>
+        <p id="aiSummaryText" style="font-size:14px;color:#a0b4cc;margin:0;${cachedAiSummary ? 'text-align:left;' : 'text-align:center;'}">${cachedAiSummary ? '<div style="font-size:14px;color:#e0eaff;line-height:1.7;">' + cachedAiSummary.text.replace(/\n/g,'<br>').replace(/\*\*(.+?)\*\*/g,'<strong style="color:#4da6ff;">$1</strong>').replace(/\*(.+?)\*/g,'<em>$1</em>') + '</div>' : '<span data-en="Click Generate to create an AI analysis." data-ar="انقر إنشاء لعمل تحليل بالذكاء الاصطناعي.">Click Generate to create an AI analysis.</span>'}</p>
       </div>
+      ${cachedAiSummary ? '<p id="aiLastUpdated" style="font-size:11px;color:#4a6a8a;margin:6px 0 0;">Last updated: ' + cachedAiSummary.time + (cachedAiSummary.dept ? ' — ' + cachedAiSummary.dept + ' department' : '') + '</p>' : '<p id="aiLastUpdated" style="font-size:11px;color:#4a6a8a;margin:0;display:none;"></p>'}
+      <button id="aiGenerateBtn" onclick="generateAiSummary()" style="margin-top:12px;padding:10px 24px;background:linear-gradient(135deg,#2563eb,#4da6ff);color:#fff;border:none;border-radius:10px;cursor:pointer;font-size:14px;font-weight:700;font-family:inherit;display:flex;align-items:center;gap:8px;box-shadow:0 2px 10px rgba(37,99,235,0.3);" data-en="🤖 Generate AI Analysis" data-ar="🤖 إنشاء تحليل ذكي">🤖 Generate AI Analysis</button>
     </div>
 
     <!-- Section 1: Company Ratings (Anonymous) -->
@@ -2087,27 +2090,31 @@ app.get('/admin/dashboard', requireAdmin, (req, res) => {
     hideBtn.innerHTML=aiSummaryVisible?'👁 <span data-en="Hide" data-ar="إخفاء">Hide</span>':'👁 <span data-en="Show" data-ar="إظهار">Show</span>';
   }
   async function generateAiSummary(){
-    var btn=document.getElementById('aiRefreshBtn');
+    var refreshBtn=document.getElementById('aiRefreshBtn');
+    var genBtn=document.getElementById('aiGenerateBtn');
     var box=document.getElementById('aiSummaryText');
     var updEl=document.getElementById('aiLastUpdated');
-    btn.disabled=true;btn.innerHTML='⏳ <span>Analyzing...</span>';
+    refreshBtn.disabled=true;refreshBtn.innerHTML='⏳ <span>...</span>';
+    genBtn.disabled=true;genBtn.innerHTML='⏳ Analyzing...';
     document.getElementById('aiSummaryBox').style.display='block';
     aiSummaryVisible=true;
     box.style.textAlign='center';box.style.color='#a0b4cc';
     box.innerHTML='<div style="font-size:14px;">🔄 Analyzing feedback data...<br><span style="font-size:12px;color:#4a6a8a;">This may take 10-30 seconds</span></div>';
-    var dots=0;var dotTimer=setInterval(function(){dots=(dots+1)%4;box.querySelector('div').innerHTML='🔄 Analyzing feedback data'+'.'.repeat(dots)+'<br><span style="font-size:12px;color:#4a6a8a;">This may take 10-30 seconds</span>';},500);
+    var dots=0;var dotTimer=setInterval(function(){dots=(dots+1)%4;try{box.querySelector('div').innerHTML='🔄 Analyzing feedback data'+'.'.repeat(dots)+'<br><span style="font-size:12px;color:#4a6a8a;">This may take 10-30 seconds</span>';}catch(x){}},500);
     try{
       var dept=document.getElementById('deptFilter').value;
       var r=await fetch('/api/ai-summary'+(dept?'?dept='+encodeURIComponent(dept):''));
       var d=await r.json();
       if(d.success){
+        box.style.textAlign='left';
         box.innerHTML='<div style="font-size:14px;color:#e0eaff;line-height:1.7;">'+d.summary.replace(/\\n/g,'<br>').replace(/\\*\\*(.+?)\\*\\*/g,'<strong style="color:#4da6ff;">$1</strong>').replace(/\\*(.+?)\\*/g,'<em>$1</em>')+'</div>';
         updEl.style.display='block';
         updEl.textContent='Last updated: '+new Date().toLocaleString()+(dept?' — '+dept+' department':'');
       }else{box.textContent=d.message||'Could not generate summary.';box.style.color='#ff6b7a';}
     }catch(e){box.textContent='Network error. Try again.';box.style.color='#ff6b7a';}
     clearInterval(dotTimer);
-    btn.disabled=false;btn.innerHTML='🔄 <span data-en="Refresh" data-ar="تحديث">Refresh</span>';
+    refreshBtn.disabled=false;refreshBtn.innerHTML='🔄 <span data-en="Refresh" data-ar="تحديث">Refresh</span>';
+    genBtn.disabled=false;genBtn.innerHTML='🤖 Generate AI Analysis';
   }
   function filterByDept(){
     var dept=document.getElementById('deptFilter').value;
@@ -2761,6 +2768,8 @@ Keep it concise and actionable — max 15 lines. Focus on what HR can DO to impr
       }
     }
     if (!summary) return res.status(500).json({success:false,message:'AI is busy. Try again in a moment.'});
+    // Cache the summary for instant display on next page load
+    cachedAiSummary = { text: summary, time: new Date().toLocaleString(), dept: filterDept || '' };
     res.json({ success: true, summary });
     console.log('[AI] HR summary generated (' + allText.length + ' comments, ' + sugText.length + ' suggestions)');
   } catch(e) {
