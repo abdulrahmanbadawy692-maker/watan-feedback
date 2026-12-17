@@ -2111,7 +2111,8 @@ app.get('/admin/dashboard', requireAdmin, (req, res) => {
         var isAr=lang==='ar';
         box.style.textAlign=isAr?'right':'left';
         box.style.direction=isAr?'rtl':'ltr';
-        box.innerHTML='<div style="font-size:14px;color:#e0eaff;line-height:1.7;">'+d.summary.replace(/\\n/g,'<br>').replace(/\n/g,'<br>').replace(/\\*\\*(.+?)\\*\\*/g,'<strong style="color:#4da6ff;">$1</strong>').replace(/\\*(.+?)\\*/g,'<em>$1</em>')+'</div>';
+        var s=d.summary.replace(/\\n/g,'<br>').replace(/[\\r\\n]+/g,'<br>').replace(/\\*\\*(.+?)\\*\\*/g,'<strong style="color:#4da6ff;">$1</strong>').replace(/\\*(.+?)\\*/g,'<em>$1</em>');
+        box.innerHTML='<div style="font-size:14px;color:#e0eaff;line-height:1.7;">'+s+'</div>';
         updEl.style.display='block';
         updEl.textContent='Last updated: '+new Date().toLocaleString()+(dept?' — '+dept+' department':'');
       }else{box.textContent=d.message||'Could not generate summary.';box.style.color='#ff6b7a';}
