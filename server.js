@@ -2772,9 +2772,17 @@ Write all 6 points.`;
       });
       if (resp.ok) {
         const data = await resp.json();
-        summary = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-        console.log('[AI] Summary via', model, '(attempt', mi+1, ')');
-        break;
+        const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+        // Count how many of the 6 sections are present
+        const sectionCount = [/1\./,/2\./,/3\./,/4\./,/5\./,/6\./].filter(r => r.test(text)).length;
+        if (sectionCount >= 5) {
+          summary = text;
+          console.log('[AI] Summary via', model, '(attempt', mi+1, ',', sectionCount, 'sections)');
+          break;
+        }
+        // Too few sections — retry with next model/attempt
+        console.log('[AI] Only', sectionCount, 'sections from', model, '— retrying');
+        continue;
       }
       const errData2 = await resp.json().catch(() => ({}));
       const errMsg2 = errData2?.error?.message || '';
@@ -2783,7 +2791,21 @@ Write all 6 points.`;
         return res.status(500).json({success:false,message:'AI error: '+(errMsg2||'Try again.')});
       }
     }
-    if (!summary) return res.status(500).json({success:false,message:'AI is busy. Try again in a moment.'});
+    if (!summary) {
+      // If we got a partial response, use it rather than showing nothing
+      const lastAttempt = await (async () => {
+        try {
+          const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${GEMINI_API_KEY}`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ contents: [{ parts: [{ text: summaryPrompt }] }], generationConfig: { maxOutputTokens: 600, temperature: 0.3 } })
+          });
+          if (r.ok) { const d = await r.json(); return d?.candidates?.[0]?.content?.parts?.[0]?.text; }
+        } catch(e) {}
+        return null;
+      })();
+      if (lastAttempt) { summary = lastAttempt; }
+      else { return res.status(500).json({success:false,message:'AI is busy. Try again in a moment.'}); }
+    }
     // Cache the summary for instant display on next page load
     cachedAiSummary = { text: summary, time: new Date().toLocaleString(), dept: filterDept || '', lang: lang };
     res.json({ success: true, summary });
