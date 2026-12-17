@@ -1956,7 +1956,6 @@ app.get('/admin/dashboard', requireAdmin, (req, res) => {
         </div>
       </div>
       <p style="font-size:12px;color:#a0b4cc;margin:8px 0 4px;" data-en="AI analyzes comments, suggestions, and ratings to give improvement recommendations" data-ar="الذكاء الاصطناعي يحلل التعليقات والاقتراحات والتقييمات ويقدم توصيات للتحسين">AI analyzes comments, suggestions, and ratings to give improvement recommendations</p>
-      <p id="aiLastUpdated" style="font-size:11px;color:#4a6a8a;margin:0 0 12px;display:none;"></p>
       <div id="aiSummaryBox" style="background:rgba(37,99,235,0.06);border:1px solid rgba(37,99,235,0.2);border-radius:12px;padding:16px;min-height:60px;">
         <p id="aiSummaryText" style="font-size:14px;color:#a0b4cc;margin:0;${cachedAiSummary ? (cachedAiSummary.lang==='ar'?'text-align:right;direction:rtl;':'text-align:left;') : 'text-align:center;'}">${cachedAiSummary ? '<div style="font-size:14px;color:#e0eaff;line-height:1.7;">' + cachedAiSummary.text.replace(/\n/g,'<br>').replace(/\*\*(.+?)\*\*/g,'<strong style="color:#4da6ff;">$1</strong>').replace(/\*(.+?)\*/g,'<em>$1</em>') + '</div>' : '<span data-en="Click Generate to create an AI analysis." data-ar="انقر إنشاء لعمل تحليل بالذكاء الاصطناعي.">Click Generate to create an AI analysis.</span>'}</p>
       </div>
@@ -2112,7 +2111,7 @@ app.get('/admin/dashboard', requireAdmin, (req, res) => {
         var isAr=lang==='ar';
         box.style.textAlign=isAr?'right':'left';
         box.style.direction=isAr?'rtl':'ltr';
-        box.innerHTML='<div style="font-size:14px;color:#e0eaff;line-height:1.7;">'+d.summary.replace(/\\n/g,'<br>').replace(/\\*\\*(.+?)\\*\\*/g,'<strong style="color:#4da6ff;">$1</strong>').replace(/\\*(.+?)\\*/g,'<em>$1</em>')+'</div>';
+        box.innerHTML='<div style="font-size:14px;color:#e0eaff;line-height:1.7;">'+d.summary.replace(/\\n/g,'<br>').replace(/\n/g,'<br>').replace(/\\*\\*(.+?)\\*\\*/g,'<strong style="color:#4da6ff;">$1</strong>').replace(/\\*(.+?)\\*/g,'<em>$1</em>')+'</div>';
         updEl.style.display='block';
         updEl.textContent='Last updated: '+new Date().toLocaleString()+(dept?' — '+dept+' department':'');
       }else{box.textContent=d.message||'Could not generate summary.';box.style.color='#ff6b7a';}
