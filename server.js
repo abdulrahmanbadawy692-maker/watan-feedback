@@ -400,7 +400,7 @@ function headerHTML(user) {
       <a href="/suggestions" data-en="💡 Suggestions" data-ar="💡 اقتراحات">💡 Suggestions</a>
       <a href="/company-summary" data-en="🏢 Summary" data-ar="🏢 ملخص">🏢 Summary</a>
       <a href="/profile" data-en="👤 Profile" data-ar="👤 الملف">👤 Profile</a>
-      <a href="${process.env.LEAVE_SYSTEM_URL || '/leave-redirect'}" target="_blank" style="background:rgba(40,167,69,0.12);border-color:rgba(40,167,69,0.3);color:#4ade80;" data-en="🏖️ Leave System" data-ar="🏖️ نظام الإجازات">🏖️ Leave System</a>
+      <a href="https://watan-leave-system.onrender.com" target="_blank" style="background:rgba(40,167,69,0.12);border-color:rgba(40,167,69,0.3);color:#4ade80;" data-en="🏖️ Leave System" data-ar="🏖️ نظام الإجازات">🏖️ Leave System</a>
       ${langToggleBtn()} ${darkToggleBtn()}
       <a href="/logout" style="border-color:rgba(220,53,69,0.3);color:#ff6b7a;" data-en="Logout" data-ar="خروج">Logout</a>
     </div>
@@ -1805,7 +1805,7 @@ app.get('/admin/dashboard', requireAdmin, (req, res) => {
     <div class="header-nav">
       <a href="/admin/dashboard" data-en="📊 Dashboard" data-ar="📊 لوحة التحكم">📊 Dashboard</a>
       <a href="/admin/manage" data-en="👥 Manage Users" data-ar="👥 إدارة المستخدمين">👥 Manage Users</a>
-      <a href="${process.env.LEAVE_SYSTEM_URL || '/leave-redirect'}" target="_blank" style="background:rgba(40,167,69,0.12);border-color:rgba(40,167,69,0.3);color:#4ade80;" data-en="🏖️ Leave System" data-ar="🏖️ نظام الإجازات">🏖️ Leave System</a>
+      <a href="https://watan-leave-system.onrender.com" target="_blank" style="background:rgba(40,167,69,0.12);border-color:rgba(40,167,69,0.3);color:#4ade80;" data-en="🏖️ Leave System" data-ar="🏖️ نظام الإجازات">🏖️ Leave System</a>
       ${langToggleBtn()} ${darkToggleBtn()}
       <a href="/admin/logout" style="border-color:rgba(220,53,69,0.3);color:#ff6b7a;" data-en="Logout" data-ar="خروج">Logout</a>
     </div>
@@ -2179,7 +2179,7 @@ app.get('/admin/manage', requireAdmin, (req, res) => {
     <div class="header-nav">
       <a href="/admin/dashboard" data-en="📊 Dashboard" data-ar="📊 لوحة التحكم">📊 Dashboard</a>
       <a href="/admin/manage" data-en="👥 Manage Users" data-ar="👥 إدارة المستخدمين">👥 Manage Users</a>
-      <a href="${process.env.LEAVE_SYSTEM_URL || '/leave-redirect'}" target="_blank" style="background:rgba(40,167,69,0.12);border-color:rgba(40,167,69,0.3);color:#4ade80;" data-en="🏖️ Leave System" data-ar="🏖️ نظام الإجازات">🏖️ Leave System</a>
+      <a href="https://watan-leave-system.onrender.com" target="_blank" style="background:rgba(40,167,69,0.12);border-color:rgba(40,167,69,0.3);color:#4ade80;" data-en="🏖️ Leave System" data-ar="🏖️ نظام الإجازات">🏖️ Leave System</a>
       ${langToggleBtn()} ${darkToggleBtn()}
       <a href="/admin/logout" style="border-color:rgba(220,53,69,0.3);color:#ff6b7a;" data-en="Logout" data-ar="خروج">Logout</a>
     </div>
